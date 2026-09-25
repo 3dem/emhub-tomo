@@ -23,7 +23,7 @@ Before You Start
   steps.
 * The launchers for **WARP**, **RELION**, **PYTOM**, and **ARETOMO2** must be configured and
   working for your site (AreTomo2 is used internally by the Warp tilt-series alignment step).
-  See :doc:`launchers` for how to set these up, for example against an SBGrid installation.
+  See :doc:`supported_programs` for how to set these up, for example against an SBGrid installation.
 * The required test data, ``WarpApofTutorial`` (5 apoferritin tilt series from EMPIAR-10491),
   must be downloaded -- see :doc:`test_data` for how to get it and its expected layout.
 

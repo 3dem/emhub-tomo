@@ -80,7 +80,7 @@ modify its content to adapt to your computing needs regarding programs, queues, 
    ./emh-tomo --config list
    ./emh-tomo --config check
 
-See :doc:`launchers` and :doc:`queues` for how to configure program launchers and cluster queues in detail.
+See :doc:`supported_programs` and :doc:`queues` for how to configure program launchers and cluster queues in detail.
 
 2.1 Program Launchers
 ~~~~~~~~~~~~~~~~~~~~~
@@ -89,7 +89,7 @@ In **emwrap**, external programs can be defined by specifying "program launchers
 
 Launchers are configured in the *programs* section of the *EMWRAP_CONFIG* variable, and after installation a *scripts* folder is created with example launcher scripts that you will likely need to adapt to your environment. Jobs implemented in **emwrap** use ``$ROOT/emh-tomo --launch`` as the ``EMWRAP`` launcher (no separate shell script).
 
-See :doc:`launchers` for the *programs* configuration example and detailed launcher examples (Warp, Relion, and others).
+See :doc:`supported_programs` for the *programs* configuration example and detailed launcher examples (Warp, Relion, and others).
 The list of supported programs, the versions tested with **EMhub-Tomo**, and links to their installation
 instructions are in the :ref:`supported-programs` table.
 
@@ -142,7 +142,7 @@ native Relion job would -- so pipelines built from **EMhub-Tomo** jobs stay visi
 On top of that convention, each job type ships its own ``form.json`` file (see ``emwrap/config/forms``) describing the 
 parameters shown to the user and how they are organized in the Form UI. See :doc:`job_forms` for the full reference.
 
-See :doc:`tomography_jobs` for the job types currently implemented for CryoET processing, grouped software package 
+See :ref:`supported-jobs` for the job types currently implemented for CryoET processing, grouped software package 
 (Warp, Relion, PyTOM, AreTomo, and emwrap's own jobs).
 
 
@@ -179,18 +179,18 @@ final map with its FSC curves after the M refinements.
    :hidden:
 
    python_environment
-   launchers
-   queues
-   test_data
+   supported_programs
+   queues   
    running_tests
 
 .. toctree::
    :maxdepth: 2
-   :caption: Jobs
+   :caption: Reference
    :hidden:
 
+   overall_design
    job_forms
-   tomography_jobs
+   test_data
 
 .. toctree::
    :maxdepth: 2
