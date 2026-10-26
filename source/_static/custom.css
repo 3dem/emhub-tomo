@@ -20,3 +20,13 @@
 .toctree-checkbox ~ ul {
     display: block !important;
 }
+
+/* Build timestamp label under the sidebar logo
+   (see _templates/sidebar/brand.html). */
+.sidebar-last-updated {
+    display: block;
+    margin-top: 0.5rem;
+    text-align: center;
+    font-size: var(--font-size--small--2);
+    color: var(--color-foreground-muted);
+}

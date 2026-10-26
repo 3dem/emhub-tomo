@@ -1,7 +1,7 @@
 Python Environment
 ====================
 
-EMhub-Tomo needs Python 3.8 or newer, made available through either a conda environment or a plain Python venv. The install script auto-detects whichever one is active when you run it and generates a `bashrc` file that (re)activates the same environment on every later run -- see `Re-activating the Environment`_ below.
+EMhub-Tomo needs Python 3.10 or newer (3.14 is the recommended default), made available through either a conda environment or a plain Python venv. The install script auto-detects whichever one is active when you run it and generates a `bashrc` file that (re)activates the same environment on every later run -- see `Re-activating the Environment`_ below.
 
 Installing Conda
 ------------------
@@ -20,21 +20,21 @@ Once conda is available, create and activate the environment used for the instal
 
 .. code-block:: bash
 
-   conda create -y --name=emhub-tomo python=3.8 && conda activate emhub-tomo
+   conda create -y --name=emhub-tomo python=3.14 && conda activate emhub-tomo
 
-Using Python 3.8 + venv Instead
+Using Python 3.14 + venv Instead
 ---------------------------------
 
 If you would rather not use conda, EMhub-Tomo also works with a plain Python venv:
 
 .. code-block:: bash
 
-   python3.8 -m venv venv && source venv/bin/activate
+   python3.14 -m venv venv && source venv/bin/activate
 
 A few caveats with this path:
 
-* Unlike conda, `venv` does not install a Python interpreter for you -- the exact `python3.8` (or whichever Python >= 3.8 you point it at) must already be installed on the system beforehand.
-* You are responsible for installing that Python version yourself first (through your OS package manager, `pyenv`, building from source, etc.); `python3.8 -m venv ...` will fail if it is not already present.
+* Unlike conda, `venv` does not install a Python interpreter for you -- the exact `python3.14` (or whichever Python >= 3.10 you point it at) must already be installed on the system beforehand.
+* You are responsible for installing that Python version yourself first (through your OS package manager, `pyenv`, building from source, etc.); `python3.14 -m venv ...` will fail if it is not already present.
 * Make sure the venv is activated before running the installer, and remember it needs to be (re)activated the same way in any new shell where you run `emh-tomo` directly instead of through the generated `bashrc`.
 
 Re-activating the Environment

@@ -29,7 +29,7 @@ Installation in 3 easy steps
 1. Python environment
 .....................
 
-**EMhub-Tomo** needs Python 3.8, available through either an active conda environment or a plain Python venv -- the install script auto-detects 
+**EMhub-Tomo** needs Python 3.10 or newer (3.14 recommended), available through either an active conda environment or a plain Python venv -- the install script auto-detects 
 whichever one is active. See :doc:`python_environment` for how to install conda, or use a venv instead.
 
 .. code-block:: bash
@@ -38,7 +38,7 @@ whichever one is active. See :doc:`python_environment` for how to install conda,
    mkdir emhub && cd emhub
 
    # Create a conda environment and activate it
-   conda create -y --name=emhub python=3.8 && conda activate emhub
+   conda create -y --name=emhub python=3.14 && conda activate emhub
 
    # Download and run the install script
    wget -qO- https://3dem.github.io/emhub-tomo/install.sh | bash

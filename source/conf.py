@@ -3,6 +3,8 @@
 # For the full list of built-in configuration values, see the documentation:
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
+import datetime as dt
+
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
@@ -48,3 +50,12 @@ html_theme_options = {
 # "EMhub Tomo"), which fits the narrow sidebar much better than the wide
 # horizontal banner variant used for other purposes.
 html_logo = 'images/emhub-tomo-logo-top.png'
+
+# Build timestamp shown under the logo in the sidebar (see
+# _templates/sidebar/brand.html). It is computed when sphinx-build runs, so
+# the GitHub Pages workflow stamps each deploy automatically. Always in UTC.
+_now = dt.datetime.now(dt.timezone.utc)
+
+html_context = {
+    'last_updated': _now.strftime('%Y-%m-%d %H:%M UTC'),
+}
