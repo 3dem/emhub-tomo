@@ -1,7 +1,7 @@
 Python Environment
 ====================
 
-EMhub-Tomo needs Python 3.10 or newer (3.14 is the recommended default), made available through either a conda environment or a plain Python venv. The install script auto-detects whichever one is active when you run it and generates a `bashrc` file that (re)activates the same environment on every later run -- see `Re-activating the Environment`_ below.
+EMhub-Tomo needs Python 3.10 or newer (tested with 3.10 - 3.15, 3.14 is the recommended default), made available through either a conda environment or a plain Python venv. The install script auto-detects whichever one is active when you run it and generates a `bashrc` file that (re)activates the same environment on every later run -- see `Re-activating the Environment`_ below.
 
 Installing Conda
 ------------------
@@ -11,6 +11,9 @@ If you do not already have conda available, you can install Miniconda with:
 .. code-block:: bash
 
    mkdir miniconda3 && wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh -O miniconda.sh && bash ./miniconda.sh -b -u -p ./miniconda3
+
+   # Or on macOS (Apple Silicon), with curl and the macOS installer
+   mkdir miniconda3 && curl -fsSL https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-arm64.sh -o miniconda.sh && bash ./miniconda.sh -b -u -p ./miniconda3
 
    # Make conda available in your current shell (only needed once per shell,
    # or add this line to your shell's startup file, e.g. ~/.bashrc)
@@ -36,6 +39,80 @@ A few caveats with this path:
 * Unlike conda, `venv` does not install a Python interpreter for you -- the exact `python3.14` (or whichever Python >= 3.10 you point it at) must already be installed on the system beforehand.
 * You are responsible for installing that Python version yourself first (through your OS package manager, `pyenv`, building from source, etc.); `python3.14 -m venv ...` will fail if it is not already present.
 * Make sure the venv is activated before running the installer, and remember it needs to be (re)activated the same way in any new shell where you run `emh-tomo` directly instead of through the generated `bashrc`.
+
+.. _older-platforms:
+
+Older Platforms (e.g. RHEL8)
+-----------------------------
+
+The install script only uses pre-built wheels, and by default it picks the newest wheels that run on the machine where it is executed.
+If that environment is later used from older machines -- typically a shared installation on a cluster that mixes RHEL8 (glibc 2.28)
+and RHEL9 (glibc 2.34) nodes, or a server newer than the compute nodes -- some compiled libraries may fail to load there with errors
+like ``version `GLIBC_2.34' not found``. To avoid it, target the **oldest** glibc that must run the environment in both steps:
+
+#. Create the conda environment telling conda to only use packages compatible with that glibc, so Python itself and conda's own
+   libraries (openssl, libffi...) also run on the older nodes. ``CONDA_OVERRIDE_GLIBC`` makes conda solve the environment as if the
+   machine had that glibc version:
+
+   .. code-block:: bash
+
+      CONDA_OVERRIDE_GLIBC=2.28 conda create -n emhub -c conda-forge python=3.14
+      conda activate emhub
+
+#. Run the installer with the matching pip platform tag, so pip only downloads wheels built for that glibc (``manylinux_2_28``) or older:
+
+   .. code-block:: bash
+
+      wget https://3dem.github.io/emhub-tomo/install.sh && chmod +x install.sh
+      TARGET_PLATFORM=manylinux_2_28_x86_64 ./install.sh
+
+      # Or, without saving the script first
+      wget -qO- https://3dem.github.io/emhub-tomo/install.sh | TARGET_PLATFORM=manylinux_2_28_x86_64 bash
+
+A few notes:
+
+* ``TARGET_PLATFORM`` can not be newer than the glibc of the machine running the installer, because the downloaded wheels are also
+  installed there. Run the installer on the newest of your machines, or on one with the target glibc.
+* At the end, the installer scans every compiled library in the environment and fails if any of them requires a newer glibc than the
+  target (this check needs ``objdump``, from the ``binutils`` package; it is skipped if ``objdump`` is not available).
+* If a dependency has no wheel for the older platform in its latest release, an older release is installed instead. The versions
+  that were actually used are listed in ``source/requirements-lock.txt``.
+* With a venv, the Python interpreter comes from the system, so it must already run on the older machines (the RHEL8 system Python is
+  3.6, too old for EMhub-Tomo). Conda with ``CONDA_OVERRIDE_GLIBC`` is the simpler option in this case.
+
+.. _installer-options:
+
+Installer Options
+------------------
+
+The behavior of the install script can be adjusted with the following environment variables:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 80
+   :width: 100%
+
+   * - Variable
+     - Description
+   * - ``TARGET_PLATFORM``
+     - pip platform tag the environment must run on (default: the current machine), e.g. ``manylinux_2_28_x86_64``. See `Older Platforms (e.g. RHEL8)`_.
+   * - ``PIN_MODE``
+     - How the ``==`` pins in the repositories' ``requirements.txt`` files are used: ``latest`` ignores them and uses the newest compatible wheel (default), ``cap`` never goes newer than the pin (older if needed), and ``exact`` uses them as they are and fails if there is no compatible wheel.
+   * - ``LOCK_FILE``
+     - Requirements file with exact versions, e.g. the ``requirements-lock.txt`` written by a previous installation, to reproduce it. Overrides ``PIN_MODE``.
+   * - ``BRANCH``
+     - Git branch cloned for the three repositories (default: ``devel``).
+
+For example, to reproduce an existing installation in a new folder (the installer refuses to run if a ``source`` folder already exists,
+so copy the lock file out of the old one first):
+
+.. code-block:: bash
+
+   mkdir emhub-new && cd emhub-new
+   cp ../emhub/source/requirements-lock.txt .
+   wget https://3dem.github.io/emhub-tomo/install.sh && chmod +x install.sh
+   # or, on macOS: curl -fsSLO https://3dem.github.io/emhub-tomo/install.sh && chmod +x install.sh
+   LOCK_FILE=requirements-lock.txt ./install.sh
 
 Re-activating the Environment
 --------------------------------

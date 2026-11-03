@@ -18,11 +18,16 @@ There is a section in the *EMWRAP_CONFIG* variable related to the launchers:
         "PYTOM": {"launcher": "$SCRIPTS/pytom_launcher.sh"},
         "RELION": {"launcher": "$SCRIPTS/relion_launcher.sh"},
         "MOTIONCOR2": {"launcher": "$SCRIPTS/motioncor2.sh"},
-        "MOTIONCOR3": {"launcher": "$SCRIPTS/motioncor3.sh"},
+        "MOTIONCOR3": {"launcher": "$SCRIPTS/motioncor3.sh", "version": 3},
         "ARETOMO2": {"launcher": "$SCRIPTS/aretomo2.sh"},
         "ARETOMO3": {"launcher": "$SCRIPTS/aretomo3.sh"},
         "IMOD": {"launcher": "$SCRIPTS/imod_launcher.sh"},
         "CTFFIND": {"launcher": "$SCRIPTS/ctffind5.sh", "version": 5},
+        "CRYOLO": {
+            "launcher": "$SCRIPTS/cryolo_launcher.sh",
+            "model": "/path/to/cryolo/gmodel_phosnet_202005_nn_N63_c17.h5",
+            "janni_model": "/path/to/cryolo/gmodel_janni_20190703.h5"
+        },
         "CRYOCARE": {"launcher": "$SCRIPTS/cryocare_launcher.sh"},
         "DENOISET": {"launcher": "$SCRIPTS/denoiset_launcher.sh"},
         "MISSALIGNMENT": {"launcher": "$SCRIPTS/missalignment.sh"}
@@ -66,29 +71,22 @@ Or, if we are loading Warp from an SBGrid installation, the launcher could be so
 Relion Launcher
 ~~~~~~~~~~~~~~~
 
-In the case of the Relion launcher, the first argument is the program name, and the second is the number of MPI processes. The wrapper will take care of adding the *_mpi* suffix to the program and also the *mpirun* command. For example:
+The Relion launcher only needs to set up the Relion environment and run the command it receives. Native Relion jobs
+(``relion.*``) are executed through ``relion_pipeliner``, which builds the ``mpirun`` command and selects the ``_mpi``
+programs itself, so the launcher does not handle MPI. For example, loading Relion from SBGrid:
 
 .. code-block:: bash
 
     #!/bin/bash
 
-    export SBGRID=/programs/sbgrid.shrc
-    source $SBGRID
-    echo "Loading Relion from SBGrid file: ${SBGRID}."
+    . /programs/sbgrid.shrc
 
-    export PROGRAM=$1
-    shift
-    export MPI=$1
-    shift
+    export RELION_X=5.1.0-beta_cu13.0
 
-    if [ "$MPI" -eq 1 ]; then
-        export CMD="${PROGRAM} $@"
-    else
-        export CMD="mpirun.relion --oversubscribe -np ${MPI} ${PROGRAM}_mpi $@"
-    fi
+    "$@"
 
-    echo Running command: ${CMD}
-    $CMD
+All Relion jobs also have a *RELION* parameter (``launcher_relion``) in the *Launchers* group of their form, which overrides the
+``RELION`` launcher from *EMWRAP_CONFIG* for that job only, e.g. to try a different Relion version.
 
 Other Launchers
 ~~~~~~~~~~~~~~~
@@ -158,6 +156,21 @@ versions may work, but they have not been tested. Most programs are also availab
      - ``missalignment.sh``
      - conda env ``miss-alignment``
      - `MissAlignment on GitHub <https://github.com/warpem/miss-alignment>`_
+   * - MotionCor3 (SPA)
+     - ``MOTIONCOR3``
+     - ``motioncor3.sh``
+     - 1.0.1
+     - `MotionCor3 on GitHub <https://github.com/czimaginginstitute/MotionCor3>`_
+   * - CTFFIND (SPA)
+     - ``CTFFIND``
+     - ``ctffind5.sh``
+     - 5 (SBGrid)
+     - `CTFFIND5 <https://grigoriefflab.umassmed.edu/ctffind5>`_
+   * - crYOLO (SPA)
+     - ``CRYOLO``
+     - ``cryolo_launcher.sh``
+     - SBGrid
+     - `crYOLO docs <https://cryolo.readthedocs.io/>`_
 
 .. note::
 
@@ -169,7 +182,7 @@ versions may work, but they have not been tested. Most programs are also availab
 Supported Jobs
 --------------
 
-The job types currently implemented in **emwrap** for CryoET processing, grouped by the external package they wrap. This list is generated from ``ProcessingConfig.get_jobs()`` and ``ProcessingConfig.get_packages()`` (in ``emwrap/base/config.py``); every job listed here ships with a matching form under ``emwrap/config/forms`` -- see :doc:`job_forms` for how those forms are structured.
+The job types currently implemented in **emwrap** for CryoET processing (plus the SPA jobs used for on-the-fly preprocessing), grouped by the external package they wrap. This list is generated from ``ProcessingConfig.get_jobs()`` and ``ProcessingConfig.get_packages()`` (in ``emwrap/base/config.py``); every job listed here ships with a matching form under ``emwrap/config/forms`` -- see :doc:`job_forms` for how those forms are structured.
 
 .. _Warp: https://warpem.github.io/
 .. _Relion: https://relion.readthedocs.io/en/latest/STA_tutorial/Introduction.html
@@ -194,6 +207,15 @@ General-purpose jobs that are not specific to any external package.
      - EMwrap
    * - ``emw-subset-ts``
      - EMwrap Subset TS
+     - EMwrap
+   * - ``emw-tilt-analyze``
+     - EMwrap Tilt Analyze
+     - EMwrap
+   * - ``emw-tilt-curation``
+     - EMwrap Tilt Curation
+     - EMwrap
+   * - ``emw-subset-classes``
+     - EMwrap Subset Classes
      - EMwrap
    * - ``emw-merge-sets``
      - EMwrap Merge Sets
@@ -256,6 +278,12 @@ Jobs wrapping native `Relion`_ programs, plus a couple of thin Relion-adjacent u
    * - Job
      - Label
      - Output
+   * - ``relion.motioncorr.tomo``
+     - Relion Motion Correction
+     - TiltSeries
+   * - ``relion.ctffind.tomo``
+     - Relion CTF Estimation
+     - TiltSeries
    * - ``relion.reconstructtomograms``
      - Relion Reconstruct Tomograms
      - Tomograms
@@ -317,6 +345,37 @@ Jobs wrapping `AreTomo`_.
    * - ``emw-aretomo3``
      - Aretomo3
      - Aretomo3
+   * - ``emw-aretomo3-align``
+     - Aretomo3 Align
+     - Aretomo3Align
+   * - ``emw-aretomo3-reconstruct``
+     - Aretomo3 Reconstruct
+     - Aretomo3Reconstruct
    * - ``emw-denoiset``
-     - DenoisET Pipeline
      - DenoisET
+     - DenoisET
+
+SPA
+~~~
+
+Single-particle (SPA) jobs, used by the SPA on-the-fly workflow (``config/workflows/spa-otf.json``) and the
+``spa_betagal`` test (see :doc:`running_tests`). They need the ``MOTIONCOR3``, ``CTFFIND``, ``CRYOLO`` and
+``RELION`` launchers.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 40 20
+   :width: 100%
+
+   * - Job
+     - Label
+     - Output
+   * - ``emw-import-movies``
+     - Import Movies
+     - Import
+   * - ``emw-preprocessing``
+     - SPA Preprocessing
+     - Preprocess
+   * - ``emw-rln2d``
+     - Relion 2D Classification (batches)
+     - Class2D

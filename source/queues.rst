@@ -117,3 +117,21 @@ And the following is an example of a LSF template:
     cd {working_dir}
     hostname -f
     {command}
+
+Scratch and Paths on the Compute Nodes
+----------------------------------------
+
+Two top-level keys of *EMWRAP_CONFIG* (next to ``programs`` and ``queues``) help when jobs run on compute nodes:
+
+* ``scratch``: a local folder (e.g. a node's SSD) where jobs create their temporary files. A job's own ``scratch_dir``
+  parameter, when set, takes precedence.
+* ``validate_paths``: ``true`` by default. When a job is created, its parameters pointing to paths *outside* the project
+  folder (models, scratch, launcher scripts...) are checked to exist on the machine creating the job, and a missing
+  scratch folder makes the job fail. Set it to ``false`` when those paths are only visible from the compute nodes, not
+  from the machine running **EMhub-Tomo**: then a job running where the scratch folder does not exist writes its
+  temporary files in the job folder instead. Paths inside the project folder are always checked.
+
+.. code-block:: json
+
+   "scratch": "/scratch/local",
+   "validate_paths": false,

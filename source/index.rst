@@ -43,10 +43,20 @@ whichever one is active. See :doc:`python_environment` for how to install conda,
    # Download and run the install script
    wget -qO- https://3dem.github.io/emhub-tomo/install.sh | bash
 
-The install script clones the `emtools`, `emhub`, and `emwrap` repositories into a `source` folder, generates a `bashrc` file to (re)activate 
-the detected conda/venv environment, and generates an executable `emh-tomo` script in the installation folder. As its last step, the installer 
-also runs `./emh-tomo --update` to set up the configuration files -- see `2. Configuration`_ below to adapt the program launchers and cluster 
+   # Or with curl (e.g. on macOS, where wget is not installed by default)
+   curl -fsSL https://3dem.github.io/emhub-tomo/install.sh | bash
+
+The install script clones the `emtools`, `emhub`, and `emwrap` repositories (``devel`` branch) into a `source` folder and installs them
+in editable mode. All their dependencies are installed **only from pre-built wheels**: pip never compiles a package from source, and if
+the newest release of a dependency has no wheel for your platform, the newest older release that has one is used instead. The installer
+then generates a `bashrc` file to (re)activate the detected conda/venv environment, an executable `emh-tomo` script in the installation
+folder, and a `source/requirements-lock.txt` file with the exact versions that were installed. As its last step, the installer also runs
+`./emh-tomo --update` to set up the configuration files -- see `2. Configuration`_ below to adapt the program launchers and cluster
 queues to your site.
+
+If the environment will be used on machines older than the one where you install it (e.g. a cluster with RHEL8 and RHEL9 nodes),
+see :ref:`older-platforms` before creating the environment. The other installer options (``PIN_MODE``, ``LOCK_FILE``, ``BRANCH``) are
+described in :ref:`installer-options`.
 
 Once configured, run the server with:
 

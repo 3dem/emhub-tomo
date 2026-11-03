@@ -1,151 +1,399 @@
 #!/bin/bash
 
-# Installed script to clone all em* repositories and install them in a conda
-# or Python venv environment
+# Clone the em* repositories and install them in the active conda environment
+# or Python venv, using ONLY pre-built wheels for every dependency. pip never
+# builds a dependency from source: if a package has no compatible wheel, the
+# newest older release that has one is used, and if there is none at all the
+# installation fails before touching the environment.
+#
+# Optional environment variables:
+#
+#   TARGET_PLATFORM  pip platform tag the environment must run on. Defaults to
+#                    the current machine. When the environment is shared by
+#                    machines with different OS versions, set it to the oldest
+#                    one, e.g. for a cluster with RHEL8 (glibc 2.28) and RHEL9
+#                    (glibc 2.34) nodes:
+#                        TARGET_PLATFORM=manylinux_2_28_x86_64 ./install.sh
+#
+#   PIN_MODE         How '==' pins in the repos' requirements.txt are used:
+#                      latest  ignore them, newest compatible wheel (default)
+#                      cap     never newer than the pin, older if needed
+#                      exact   use them as they are, fail if there is no wheel
+#
+#   LOCK_FILE        Requirements file with exact versions (e.g. the
+#                    'requirements-lock.txt' written by a previous run) to
+#                    reproduce an installation. Overrides PIN_MODE.
+#
+#   BRANCH           Git branch to clone for all repos (default: devel).
 
-# If any command fails, exit with failure
 set -e
 
-# Define color variables for readability
 RED='\033[91m'
 GREEN='\033[92m'
 BOLD='\033[1m'
-NORMAL='\033[0m' # Resets the color to default
+NORMAL='\033[0m'
 
 SOURCE="source"
+REPOS="emtools emhub emwrap"
+BRANCH="${BRANCH:-devel}"
+PIN_MODE="${PIN_MODE:-latest}"
+MIN_PY="3.10"
 CURRENT_STEP=""
+PATCHED_REPOS=""
 
-# Error handler function
 error_handler() {
+  restore_version_files
   echo -e "\n${RED}${BOLD}======================================${NORMAL}"
   echo -e "${RED}${BOLD}ERROR:${NORMAL} Installation failed during: ${GREEN}${CURRENT_STEP}${NORMAL}"
   echo -e "${RED}Script terminated at line $1${NORMAL}"
   echo -e "${RED}${BOLD}======================================${NORMAL}"
   exit 1
 }
-
-# Set up the trap to catch errors
 trap 'error_handler ${LINENO}' ERR
 
-# Echo the command and arguments with some color code
-# and then execute it
 run_cmd() {
   echo -e "- ${BOLD} $@ ${NORMAL}"
   "$@"
 }
 
-# Clone a development repo and pip install it
-clone() {
-  CURRENT_STEP="cloning ${1}"
-  echo -e ">>> Installing ${GREEN} ${1} ${NORMAL}..."
-  run_cmd git clone --branch ${2} https://github.com/3dem/${1}.git ${SOURCE}/${1}
-  if [ "$#" -lt 3 ]; then
-    CURRENT_STEP="pip install ${1}"
-    run_cmd pip install -e ${SOURCE}/${1}
-  fi
+step() {
+  CURRENT_STEP="$1"
+  echo -e ">>> ${CURRENT_STEP}..."
 }
 
-# Detect the Python environment that is currently active, either a conda
-# environment or a Python venv (virtualenv / "python -m venv"). Conda takes
-# precedence when both happen to be detectable. Sets ENV_TYPE to "conda",
-# "venv" or "" (nothing detected).
+# ============================================================================
+# Python environment
+# ============================================================================
+
 detect_python_env() {
-  CURRENT_STEP="detecting Python environment"
-  echo -e ">>> Detecting Python environment..."
-
+  step "Detecting Python environment"
   ENV_TYPE=""
-  CONDA_BASE=""
-  CONDA_ENV=""
-  CONDA_ENV_PATH=""
-  VENV_PATH=""
-
-  # Prefer an active conda environment
   if command -v conda &> /dev/null && [ -n "$CONDA_DEFAULT_ENV" ]; then
     ENV_TYPE="conda"
     CONDA_BASE=$(conda info --base)
     CONDA_ENV="$CONDA_DEFAULT_ENV"
-    CONDA_ENV_PATH="$CONDA_PREFIX"
-    echo -e "    Conda found at: ${GREEN}${CONDA_BASE}${NORMAL}"
-    echo -e "    Active environment: ${GREEN}${CONDA_ENV}${NORMAL}"
-    echo -e "    Environment path: ${GREEN}${CONDA_ENV_PATH}${NORMAL}"
-  # Otherwise, fall back to an active Python venv
+    echo -e "    Conda environment: ${GREEN}${CONDA_ENV}${NORMAL} (${CONDA_PREFIX})"
   elif [ -n "$VIRTUAL_ENV" ]; then
     ENV_TYPE="venv"
     VENV_PATH="$VIRTUAL_ENV"
-    echo -e "    Python venv detected: ${GREEN}${VENV_PATH}${NORMAL}"
+    echo -e "    Python venv: ${GREEN}${VENV_PATH}${NORMAL}"
   else
-    if command -v conda &> /dev/null; then
-      echo -e "    ${RED}Conda is installed, but no conda environment is currently active${NORMAL}"
-    else
-      echo -e "    ${RED}Conda not found in PATH${NORMAL}"
+    echo -e "    ${RED}No active conda environment or Python venv${NORMAL}"
+    return 1
+  fi
+
+  PYTHON=$(command -v python || command -v python3)
+  PY_VERSION=$("$PYTHON" -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+  if ! "$PYTHON" -c "import sys; sys.exit(sys.version_info[:2] < tuple(map(int, '${MIN_PY}'.split('.'))))"; then
+    echo -e "    ${RED}Python ${MIN_PY}+ is required, found ${PY_VERSION}${NORMAL}"
+    return 1
+  fi
+  echo -e "    Python: ${GREEN}${PY_VERSION}${NORMAL} ($PYTHON)"
+  echo -e "    pip: ${GREEN}$("$PYTHON" -m pip --version)${NORMAL}"
+}
+
+# glibc version of this machine (empty on non-Linux systems)
+host_glibc() {
+  "$PYTHON" -c "import platform; l, v = platform.libc_ver(); print(v if l == 'glibc' else '')"
+}
+
+# Set PLATFORM_ARGS (extra 'pip download' arguments) and TARGET_GLIBC (the
+# glibc version the environment must run with, empty if not on Linux).
+setup_platform() {
+  step "Setting up target platform"
+  PLATFORM_ARGS=()
+  local HOST_GLIBC
+  HOST_GLIBC=$(host_glibc)
+  TARGET_GLIBC="$HOST_GLIBC"
+
+  if [ -z "$TARGET_PLATFORM" ]; then
+    echo -e "    Target: ${GREEN}this machine${NORMAL} ($(uname -s) $(uname -m)${HOST_GLIBC:+, glibc $HOST_GLIBC})"
+    return 0
+  fi
+
+  if [[ "$TARGET_PLATFORM" =~ ^manylinux_([0-9]+)_([0-9]+)_ ]]; then
+    TARGET_GLIBC="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+    if [ -z "$HOST_GLIBC" ]; then
+      echo -e "    ${RED}Target ${TARGET_PLATFORM} can only be installed from a Linux machine${NORMAL}"
+      return 1
     fi
-    echo -e "    ${RED}No active conda or venv environment detected${NORMAL}"
-    return 1
+    # The wheels must also be installable here, so the target can not
+    # require a newer glibc than this machine has
+    if ! "$PYTHON" -c "import sys; v = lambda s: tuple(map(int, s.split('.'))); sys.exit(v('$TARGET_GLIBC') > v('$HOST_GLIBC'))"; then
+      echo -e "    ${RED}Target glibc ${TARGET_GLIBC} is newer than this machine's (${HOST_GLIBC})${NORMAL}"
+      return 1
+    fi
   fi
 
-  return 0
+  # pip only accepts wheels whose tag matches one of the given platforms
+  # exactly, so a manylinux target also lists every older glibc (and the
+  # legacy manylinux1/2010/2014 aliases) that its wheels may be tagged with
+  local PLATFORMS
+  PLATFORMS=$("$PYTHON" - "$TARGET_PLATFORM" << 'EOF'
+import re
+import sys
+
+platform = sys.argv[1]
+m = re.match(r'manylinux_(\d+)_(\d+)_(\w+)$', platform)
+if not m:
+    print(platform)
+    sys.exit(0)
+major, minor, arch = int(m.group(1)), int(m.group(2)), m.group(3)
+legacy = {17: 'manylinux2014', 12: 'manylinux2010', 5: 'manylinux1'}
+tags = []
+for v in range(minor, -1, -1):
+    tags.append(f'manylinux_{major}_{v}_{arch}')
+    if v in legacy:
+        tags.append(f'{legacy[v]}_{arch}')
+print(' '.join(tags))
+EOF
+)
+  local P
+  for P in $PLATFORMS; do
+    PLATFORM_ARGS+=(--platform "$P")
+  done
+  PLATFORM_ARGS+=(--python-version "$PY_VERSION" --implementation cp)
+  echo -e "    Target: ${GREEN}${TARGET_PLATFORM}${NORMAL}${TARGET_GLIBC:+ (glibc <= $TARGET_GLIBC)}"
 }
 
-# Validate that the currently active environment (conda or venv, as detected
-# by detect_python_env) provides a Python >= MIN_PY_MAJOR.MIN_PY_MINOR and a
-# working pip. Must run after detect_python_env has succeeded.
-check_python_version() {
-  CURRENT_STEP="checking Python version and pip"
-  echo -e ">>> Checking Python version and pip..."
+# ============================================================================
+# Sources
+# ============================================================================
 
-  local MIN_PY_MAJOR=3
-  local MIN_PY_MINOR=8
+# setuptools refuses to build a package whose __version__ is not PEP 440
+# compliant (e.g. '2.0.0-rc261027b'), so it is temporarily rewritten to its
+# longest valid prefix (e.g. '2.0.0rc261027') and restored after installing.
+# Prints "OLD -> NEW" if the file was rewritten. Kept out of a $(...) because
+# bash 3.2 can not parse the quotes of this here-document inside one.
+rewrite_version() {
+  "$PYTHON" - "$1" << 'EOF'
+import re
+import sys
+from pip._vendor.packaging.version import Version, InvalidVersion
 
-  local PYTHON_BIN=""
-  if command -v python &> /dev/null; then
-    PYTHON_BIN="python"
-  elif command -v python3 &> /dev/null; then
-    PYTHON_BIN="python3"
+path = sys.argv[1]
+with open(path) as f:
+    text = f.read()
+m = re.search(r'''^__version__\s*=\s*['"]([^'"]+)['"]''', text, re.M)
+if not m:
+    sys.exit(0)
+version = m.group(1)
+try:
+    Version(version)
+    sys.exit(0)
+except InvalidVersion:
+    pass
+for i in range(len(version), 0, -1):
+    try:
+        fixed = str(Version(version[:i]))
+        break
+    except InvalidVersion:
+        continue
+else:
+    sys.exit(f"Can not derive a valid version from '{version}'")
+with open(path, 'w') as f:
+    f.write(text[:m.start(1)] + fixed + text[m.end(1):])
+print(f"{version} -> {fixed}")
+EOF
+}
+
+fix_version_file() {
+  local REPO="$1"
+  local INIT_FILE="${SOURCE}/${REPO}/${REPO}/__init__.py"
+  [ -f "$INIT_FILE" ] || return 0
+
+  local RESULT
+  RESULT=$(rewrite_version "$INIT_FILE")
+  if [ -n "$RESULT" ]; then
+    PATCHED_REPOS="$PATCHED_REPOS $REPO"
+    echo -e "    Invalid version in ${INIT_FILE}, installing as: ${GREEN}${RESULT}${NORMAL}"
+  fi
+}
+
+restore_version_files() {
+  local REPO
+  for REPO in $PATCHED_REPOS; do
+    (cd "${SOURCE}/${REPO}" && git checkout -- "${REPO}/__init__.py")
+  done
+  PATCHED_REPOS=""
+}
+
+clone_repos() {
+  local REPO
+  run_cmd mkdir "$SOURCE"
+  for REPO in $REPOS; do
+    step "Cloning ${REPO} (${BRANCH})"
+    run_cmd git clone --branch "$BRANCH" "https://github.com/3dem/${REPO}.git" "${SOURCE}/${REPO}"
+  done
+}
+
+# ============================================================================
+# Dependencies
+# ============================================================================
+
+# Merge the requirements.txt of all repos into a single file, dropping the
+# repos themselves (installed from source) and applying PIN_MODE to '=='
+# pins. Resolving everything at once gives a single consistent set of
+# versions instead of one per repo.
+merge_requirements() {
+  local OUT_FILE="$1"
+  shift
+  "$PYTHON" - "$PIN_MODE" "$OUT_FILE" "$REPOS" "$@" << 'EOF'
+import sys
+from pip._vendor.packaging.requirements import Requirement
+from pip._vendor.packaging.specifiers import Specifier, SpecifierSet
+from pip._vendor.packaging.utils import canonicalize_name
+
+pin_mode, out_file, repos, *req_files = sys.argv[1:]
+if pin_mode not in ('latest', 'cap', 'exact'):
+    sys.exit(f"Invalid PIN_MODE '{pin_mode}', use: latest, cap or exact")
+local = {canonicalize_name(r) for r in repos.split()}
+
+lines = []
+for req_file in req_files:
+    with open(req_file) as f:
+        for line in f:
+            line = line.split('#', 1)[0].strip()
+            if not line:
+                continue
+            req = Requirement(line)
+            if canonicalize_name(req.name) in local:
+                continue
+            if pin_mode != 'exact':
+                specs = []
+                for s in req.specifier:
+                    if s.operator in ('==', '==='):
+                        if pin_mode == 'cap':
+                            specs.append(Specifier(f'<={s.version}'))
+                    else:
+                        specs.append(s)
+                req.specifier = SpecifierSet(','.join(str(s) for s in specs))
+            if str(req) not in lines:
+                lines.append(str(req))
+
+with open(out_file, 'w') as f:
+    f.write(f"# Generated by install.sh (PIN_MODE={pin_mode})\n")
+    f.write('\n'.join(lines) + '\n')
+EOF
+}
+
+# Download wheels for every dependency into WHEELHOUSE and install them from
+# there. '--only-binary=:all:' makes the resolver skip any release without a
+# compatible wheel, so it naturally ends up with the newest versions that
+# have one. Installing with '--no-index' from the wheelhouse guarantees that
+# exactly those wheels are used, even if this machine could run newer ones.
+install_dependencies() {
+  local REQ_FILE="${SOURCE}/requirements-all.txt"
+  local WHEELHOUSE="${SOURCE}/wheelhouse"
+
+  if [ -n "$LOCK_FILE" ]; then
+    step "Using locked requirements from ${LOCK_FILE}"
+    run_cmd cp "$LOCK_FILE" "$REQ_FILE"
   else
-    echo -e "    ${RED}No 'python' or 'python3' executable found in PATH${NORMAL}"
-    return 1
+    step "Merging requirements (PIN_MODE=${PIN_MODE})"
+    local REQ_FILES=()
+    local REPO
+    for REPO in $REPOS; do
+      [ -f "${SOURCE}/${REPO}/requirements.txt" ] && REQ_FILES+=("${SOURCE}/${REPO}/requirements.txt")
+    done
+    merge_requirements "$REQ_FILE" "${REQ_FILES[@]}"
   fi
+  # Needed to install the em* repos in editable mode without build isolation
+  echo "setuptools>=77" >> "$REQ_FILE"
 
-  local PY_VERSION
-  PY_VERSION=$("$PYTHON_BIN" -c 'import sys; print("%d.%d" % sys.version_info[:2])')
-  local PY_MAJOR=${PY_VERSION%%.*}
-  local PY_MINOR=${PY_VERSION##*.}
+  step "Downloading wheels"
+  rm -rf "$WHEELHOUSE"
+  run_cmd "$PYTHON" -m pip download --only-binary=:all: "${PLATFORM_ARGS[@]}" \
+      --dest "$WHEELHOUSE" -r "$REQ_FILE"
 
-  if [ "$PY_MAJOR" -lt "$MIN_PY_MAJOR" ] || { [ "$PY_MAJOR" -eq "$MIN_PY_MAJOR" ] && [ "$PY_MINOR" -lt "$MIN_PY_MINOR" ]; }; then
-    echo -e "    ${RED}Python ${MIN_PY_MAJOR}.${MIN_PY_MINOR}+ is required, found ${PY_VERSION} (${PYTHON_BIN})${NORMAL}"
-    return 1
-  fi
-  echo -e "    Python version: ${GREEN}${PY_VERSION}${NORMAL} (${PYTHON_BIN})"
-
-  if ! "$PYTHON_BIN" -m pip --version &> /dev/null; then
-    echo -e "    ${RED}No working pip found for ${PYTHON_BIN} (tried: ${PYTHON_BIN} -m pip)${NORMAL}"
-    return 1
-  fi
-
-  local PIP_VERSION
-  PIP_VERSION=$("$PYTHON_BIN" -m pip --version)
-  echo -e "    pip: ${GREEN}${PIP_VERSION}${NORMAL}"
-
-  return 0
+  step "Installing dependencies from ${WHEELHOUSE}"
+  run_cmd "$PYTHON" -m pip install --only-binary=:all: --no-index --find-links "$WHEELHOUSE" -r "$REQ_FILE"
 }
 
-# Generate activation script for later use, matching whichever environment
-# type was detected by detect_python_env (conda or venv).
-generate_activate_script() {
-  CURRENT_STEP="generating activation script"
-  local SOURCE_FILE="bashrc"
-  # Create empty placeholder file
-  touch "$SOURCE_FILE"
+# The em* repos are pure Python. Installing them without dependencies and
+# without build isolation only runs the already installed setuptools, so
+# pip does not download or build anything else.
+install_repos() {
+  local REPO
+  for REPO in $REPOS; do
+    step "Installing ${REPO} from source"
+    fix_version_file "$REPO"
+    run_cmd "$PYTHON" -m pip install --no-deps --no-index --no-build-isolation -e "${SOURCE}/${REPO}"
+  done
+  restore_version_files
+}
 
-  if [ -z "$ENV_TYPE" ]; then
-    echo -e ">>> ${RED}Activation script not created: no conda or venv environment detected${NORMAL}"
-    echo -e "    Empty file created at: ${SOURCE_FILE}"
-    echo -e "    Activate a conda environment or a Python venv before running the installer,"
-    echo -e "    then edit ${SOURCE_FILE} manually to source it."
+# ============================================================================
+# Verification
+# ============================================================================
+
+# Run 'pip check'. Unless PIN_MODE=exact, the em* packages' own '==' pins
+# are expected to differ from what was installed and are only reported.
+check_consistency() {
+  step "Checking installed packages are consistent"
+  local OUT
+  OUT=$("$PYTHON" -m pip check 2>&1) && { echo -e "    ${GREEN}OK${NORMAL}"; return 0; }
+  if [ "$PIN_MODE" = "exact" ] && [ -z "$LOCK_FILE" ]; then
+    echo "$OUT"
     return 1
   fi
+  local PATTERN="^($(echo $REPOS | tr ' ' '|')) "
+  local IGNORED OTHERS
+  IGNORED=$(echo "$OUT" | grep -E "$PATTERN" || true)
+  OTHERS=$(echo "$OUT" | grep -v -E "$PATTERN" || true)
+  [ -n "$IGNORED" ] && echo -e "    Versions differing from the em* pins:\n$(echo "$IGNORED" | sed 's/^/      /')"
+  if [ -n "$OTHERS" ]; then
+    echo "$OTHERS"
+    return 1
+  fi
+}
 
-  echo -e ">>> Generating activation script: ${GREEN}${SOURCE_FILE}${NORMAL}"
+# Fail if any compiled library in the environment requires a newer glibc
+# than the target, e.g. a dependency installed by hand from a newer machine.
+check_glibc() {
+  [ -n "$TARGET_GLIBC" ] || return 0
+  step "Checking glibc requirements (<= ${TARGET_GLIBC})"
+  if ! command -v objdump &> /dev/null; then
+    echo -e "    ${RED}objdump not found, skipping check${NORMAL}"
+    return 0
+  fi
+  local PREFIX
+  PREFIX=$("$PYTHON" -c 'import sys; print(sys.prefix)')
+  "$PYTHON" - "$PREFIX" "$TARGET_GLIBC" << 'EOF'
+import os
+import re
+import subprocess
+import sys
+
+prefix, target = sys.argv[1], tuple(map(int, sys.argv[2].split('.')))
+bad = []
+for root, dirs, files in os.walk(prefix):
+    for name in files:
+        if not re.search(r'\.so(\.|$)', name):
+            continue
+        path = os.path.join(root, name)
+        if os.path.islink(path):
+            continue
+        out = subprocess.run(['objdump', '-T', path], capture_output=True,
+                             text=True).stdout
+        versions = {tuple(map(int, v.split('.')))
+                    for v in re.findall(r'GLIBC_(\d+(?:\.\d+)+)', out)}
+        if versions and max(versions) > target:
+            bad.append((max(versions), os.path.relpath(path, prefix)))
+for v, path in sorted(bad):
+    print(f"    glibc {'.'.join(map(str, v))} required by {path}")
+sys.exit(1 if bad else 0)
+EOF
+  echo -e "    ${GREEN}OK${NORMAL}"
+}
+
+# ============================================================================
+# Generated scripts
+# ============================================================================
+
+generate_activate_script() {
+  step "Generating activation script: bashrc"
+  local SOURCE_FILE="bashrc"
 
   if [ "$ENV_TYPE" = "conda" ]; then
     cat > "$SOURCE_FILE" << EOF
@@ -154,25 +402,18 @@ generate_activate_script() {
 # Generated on: $(date)
 # Usage: source ${SOURCE_FILE}
 
-# Conda configuration
 CONDA_BASE="${CONDA_BASE}"
 ENV_NAME="${CONDA_ENV}"
-EMSTACK_DIR="$(pwd)/${SOURCE}"
 
-# Initialize conda
 if [ -f "\$CONDA_BASE/etc/profile.d/conda.sh" ]; then
     . "\$CONDA_BASE/etc/profile.d/conda.sh"
 else
     export PATH="\$CONDA_BASE/bin:\$PATH"
 fi
-
-# Activate the environment
 conda activate "\$ENV_NAME"
 
-# Set emstack environment variables
-export EMSTACK_HOME="\$EMSTACK_DIR"
+export EMSTACK_HOME="$(pwd)/${SOURCE}"
 
-# Verify activation
 if [ "\$CONDA_DEFAULT_ENV" = "\$ENV_NAME" ]; then
     echo "Activated conda \$CONDA_BASE (environment = \$ENV_NAME)"
     echo "EMSTACK_HOME=\$EMSTACK_HOME"
@@ -188,11 +429,8 @@ EOF
 # Generated on: $(date)
 # Usage: source ${SOURCE_FILE}
 
-# Venv configuration
 VENV_PATH="${VENV_PATH}"
-EMSTACK_DIR="$(pwd)/${SOURCE}"
 
-# Activate the environment
 if [ -f "\$VENV_PATH/bin/activate" ]; then
     . "\$VENV_PATH/bin/activate"
 else
@@ -200,10 +438,8 @@ else
     return 1
 fi
 
-# Set emstack environment variables
-export EMSTACK_HOME="\$EMSTACK_DIR"
+export EMSTACK_HOME="$(pwd)/${SOURCE}"
 
-# Verify activation
 if [ "\$VIRTUAL_ENV" = "\$VENV_PATH" ]; then
     echo "Activated venv \$VENV_PATH"
     echo "EMSTACK_HOME=\$EMSTACK_HOME"
@@ -213,40 +449,25 @@ else
 fi
 EOF
   fi
-
   chmod +x "$SOURCE_FILE"
-  echo -e "    To reload environment later, run: ${BOLD}source ${SOURCE_FILE}${NORMAL}"
 }
 
-# Generate the local 'emh-tomo' entry-point script. It sources the
-# activation script generated above (so it always runs with the right
-# Python environment and EMSTACK_HOME) and then delegates to the
-# 'emwrap.tomo' module -- no console-script entry point is installed for
-# it anymore.
 generate_emh_tomo_script() {
-  CURRENT_STEP="generating emh-tomo script"
-  local SCRIPT_FILE="emh-tomo"
-
-  echo -e ">>> Generating emh-tomo script: ${GREEN}${SCRIPT_FILE}${NORMAL}"
-
-  cat > "$SCRIPT_FILE" << 'EOF'
+  step "Generating emh-tomo script"
+  cat > emh-tomo << 'EOF'
 #!/bin/bash
 
 # Auto-generated entry-point script for the 'emh-tomo' command.
 set -e
 
-# Get the directory of the current script
 DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 
 # '--update' writes 'emwrap.bashrc' and the 'scripts' folder here, next to
 # this script, regardless of the directory the command is run from.
 export EMHUB_TOMO_HOME="${DIR}"
 
-# Prefer 'emwrap.bashrc': it activates the Python environment (by sourcing
-# 'bashrc' itself) AND exports EMWRAP_CONFIG, which the config/check/run
-# actions need. Fall back to the plain 'bashrc' the very first time this
-# script runs, before 'emwrap.bashrc' has been created yet by
-# './emh-tomo --update'.
+# 'emwrap.bashrc' sources 'bashrc' and also exports EMWRAP_CONFIG. It does
+# not exist yet the first time, before './emh-tomo --update' creates it.
 if [ -f "${DIR}/emwrap.bashrc" ]; then
   . "${DIR}/emwrap.bashrc"
 else
@@ -255,51 +476,47 @@ fi
 
 python -m emwrap.tomo "$@"
 EOF
-
-  chmod 755 "$SCRIPT_FILE"
-  echo -e "    To use it later, run: ${BOLD}./${SCRIPT_FILE} --update|--run|--config ACTION|--launch MODULE${NORMAL}"
+  chmod 755 emh-tomo
 }
 
 # ============================================================================
-# Pre-flight checks: an active conda or venv environment with a suitable
-# Python and pip is required before doing anything else.
+# Main
 # ============================================================================
+
 detect_python_env
-check_python_version
+setup_platform
 
 if [ -d "$SOURCE" ]; then
-    echo -e "${RED}Installation folder ${SOURCE} exists, delete it and run the installer again.${NORMAL}"
-    exit 1
+  echo -e "${RED}Installation folder ${SOURCE} exists, delete it and run the installer again.${NORMAL}"
+  exit 1
 fi
 
-CURRENT_STEP="creating source directory"
-run_cmd mkdir ${SOURCE}
-clone emtools devel
-clone emhub devel
-clone emwrap devel
+clone_repos
+install_dependencies
+install_repos
 
-# Generate the activation script matching the environment detected above
+check_consistency
+check_glibc
+
+step "Writing ${SOURCE}/requirements-lock.txt"
+"$PYTHON" -m pip list --format=freeze --exclude-editable > "${SOURCE}/requirements-lock.txt"
+rm -rf "${SOURCE}/wheelhouse"
+
 generate_activate_script
-
-# Generate the local 'emh-tomo' entry-point script (sources the
-# activation script above, then runs 'python -m emwrap.tomo')
 generate_emh_tomo_script
 
-# NOTE: forms and workflows are loaded directly from
-# ${SOURCE}/emwrap/config/{forms,workflows} by ProcessingConfig (see
-# get_forms_dir() / get_workflows_dir()). The local configuration file
-# (emwrap.bashrc) and the 'scripts' folder are set up below by
-# './emh-tomo --update' (which also pulls the latest changes for the
-# source checkouts on later runs). The emhub instance (and its processing
-# extras) is created on demand the first time './emh-tomo --run' is used.
-
-CURRENT_STEP="setting up configuration files and scripts folder"
+step "Setting up configuration files and scripts folder"
 run_cmd ./emh-tomo --update
 
 echo -e "\n${GREEN}${BOLD}Installation complete!${NORMAL}"
+echo -e "    Activate the environment with: ${BOLD}source bashrc${NORMAL}"
+echo -e "    Reproduce it elsewhere with:   ${BOLD}LOCK_FILE=${SOURCE}/requirements-lock.txt ./install.sh${NORMAL}"
 
-# TO install conda
-# mkdir miniconda3 && wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh -O miniconda.sh && bash ./miniconda.sh -b -u -p ./miniconda3
-
-# TO create a Python venv instead of conda
-# python3 -m venv ./venv && source ./venv/bin/activate
+# To create the conda environment so that conda's own packages (python,
+# openssl...) also stay compatible with older machines, e.g. RHEL8:
+#   CONDA_OVERRIDE_GLIBC=2.28 conda create -n emhub -c conda-forge python=3.14
+# and then install with the matching target platform:
+#   TARGET_PLATFORM=manylinux_2_28_x86_64 ./install.sh
+#
+# To create a Python venv instead:
+#   python3 -m venv ./venv && source ./venv/bin/activate

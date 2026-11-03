@@ -1,7 +1,7 @@
 Running Tests
 ==============
 
-**emwrap** ships integration tests that run a small real processing pipeline end-to-end (import, alignment, CTF, reconstruction, and optionally particle extraction/refinement) against a shared tilt-series dataset, and check that every job in the pipeline finishes successfully and produces the expected output files.
+**emwrap** ships integration tests that run a small real processing pipeline end-to-end (import, alignment, CTF, reconstruction, and optionally particle extraction/refinement) against a shared tilt-series dataset, and check that every job in the pipeline finishes successfully and produces the expected output files. There is also a single-particle (SPA) on-the-fly test, ``spa_betagal``, described at the end of this page.
 
 Tests are exposed as subcommands of the ``./emh-tomo`` entry point, through the ``--test`` action:
 
@@ -22,7 +22,7 @@ Tests are exposed as subcommands of the ``./emh-tomo`` entry point, through the 
 Test Data
 ---------
 
-Both tests run against the same dataset, ``WarpApofTutorial`` (5 apoferritin tilt series from
+Both ApoF tests run against the same dataset, ``WarpApofTutorial`` (5 apoferritin tilt series from
 EMPIAR-10491) -- see :doc:`test_data` for how to download it, its expected folder layout, and
 the acquisition parameters used when importing it.
 
@@ -35,7 +35,7 @@ immediately with a message explaining how to download it.
 Common Options
 ---------------
 
-Both tests share the same base set of options (defined in the shared ``TestApoF`` test case):
+Both ApoF tests share the same base set of options (defined in the shared ``TestApoF`` test case):
 
 .. list-table::
    :header-rows: 1
@@ -78,16 +78,19 @@ Runs the Warp-based ApoF preprocessing pipeline (``TestApoFWarp``). It adds one 
    * - Option
      - Description
      - Default
-   * - ``--workflow``, ``-w {small,medium,full,otf}``
+   * - ``--workflow``, ``-w {small,medium,large,full,full-continue,otf}``
      - Selects how much of the pipeline to run (see below).
      - ``small``
 
-The ``--workflow`` choices run progressively more of the pipeline:
+The ``--workflow`` choices run progressively more of the pipeline (the same jobs as the
+``apof-warp-tutorial-part1`` and ``apof-warp-tutorial-part2`` workflows of the :doc:`warp_apof_tutorial`):
 
 * ``small`` -- preprocessing only: ``emw-import-ts``, ``emw-warp-mctf`` (motion correction and CTF), ``emw-warp-tsalign`` (tilt-series alignment), and ``emw-warp-ctfrec`` (3D CTF and reconstruction).
-* ``medium`` -- the ``small`` jobs plus particle picking and an initial 3D refinement: ``emw-pytom``, ``emw-warp-export_particles``, and ``relion.initialmodel.tomo``.
-* ``full`` -- intended to also run 3D refinement after the initial model; **work in progress**, not implemented yet.
-* ``otf`` -- runs preprocessing in on-the-fly (OTF) mode instead, using a single combined ``emw-warp-otf`` job (import + alignment + reconstruction) rather than the separate ``small``-style steps.
+* ``medium`` -- the ``small`` jobs plus template matching and particle export: ``emw-pytom-create_template``, ``emw-pytom``, and ``emw-warp-export_particles``.
+* ``large`` -- all of part1: the ``medium`` jobs plus ``relion.initialmodel.tomo``, ``relion.refine3d.tomo``, ``emw-relion-mask_create``, and ``emw-warp-mtools_create`` (the M population).
+* ``full`` -- part1 chained with the part2 M refinements (``emw-warp-mcore``, ``emw-warp-estimate_weights``, ``emw-warp-mtools_resample``).
+* ``full-continue`` -- only the part2 M refinements, continuing from the last successful ``emw-warp-mtools_create`` job of an existing project (by default the current folder when ``--project`` is not given).
+* ``otf`` -- runs preprocessing in on-the-fly (OTF) mode instead, using a single combined ``emw-warp-otf`` job (motion correction, CTF, alignment, and reconstruction) after ``emw-import-ts``, rather than the separate ``small``-style steps.
 
 Examples:
 
@@ -115,3 +118,41 @@ Runs the AreTomo3-based ApoF preprocessing pipeline (``TestAretomo3ApoF``): ``em
 
    # Run a single tilt series, keeping outputs, with verbose unittest output
    ./emh-tomo --test apof_aretomo3 --ts TS_11 --project /tmp/apof_aretomo3_run -v
+
+
+spa_betagal
+............
+
+Runs the single-particle (SPA) on-the-fly pipeline (``TestSpaBetagal``, from the ``spa-otf`` workflow) on the
+beta-galactosidase movies of the RELION 3.0 tutorial. Unlike the ApoF tests, this dataset is not downloaded with
+``./emh-tomo --test data``: it is read from ``$EMHUB_TESTDATA/relion30_tutorial`` (with the movies and ``gain.mrc``
+in its ``Movies`` folder), or from the folder given with ``--data``. It needs the ``MOTIONCOR3``, ``CTFFIND``,
+``CRYOLO`` and ``RELION`` launchers (see :doc:`supported_programs`).
+
+It accepts ``--project``, ``--gpus``, ``--dry`` and ``-v`` as described in `Common Options`_ (but not ``--ts``), plus:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 60 20
+   :width: 100%
+
+   * - Option
+     - Description
+     - Default
+   * - ``--data PATH``
+     - Folder with the RELION 3.0 tutorial data.
+     - ``$EMHUB_TESTDATA/relion30_tutorial``
+   * - ``--movies PATTERN``
+     - Pattern of the movies to use, inside the ``Movies`` folder (e.g. ``'*_0002[1-4]_*.tiff'`` for a few of them).
+     - ``*.tiff``
+   * - ``--mode {preprocessing,2d}``
+     - ``preprocessing`` imports the movies and runs ``emw-preprocessing`` (MotionCor3, ctffind, crYOLO and extraction); ``2d`` also runs Relion 2D classification in batches (``emw-rln2d``).
+     - ``preprocessing``
+
+.. code-block:: bash
+
+   # Preprocess only 4 movies, keeping outputs
+   ./emh-tomo --test spa_betagal --movies '*_0002[1-4]_*.tiff' --project /tmp/spa_betagal_run
+
+   # Preprocessing followed by 2D classification
+   ./emh-tomo --test spa_betagal --mode 2d --project /tmp/spa_betagal_2d
