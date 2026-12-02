@@ -102,6 +102,8 @@ The behavior of the install script can be adjusted with the following environmen
      - Requirements file with exact versions, e.g. the ``requirements-lock.txt`` written by a previous installation, to reproduce it. Overrides ``PIN_MODE``.
    * - ``BRANCH``
      - Git branch cloned for the three repositories (default: ``devel``).
+   * - ``REDIS_SERVER``
+     - Install the Redis server (``redis-server`` from conda-forge) in the conda environment: ``1`` (default) or ``0`` to skip it. See `Redis`_.
 
 For example, to reproduce an existing installation in a new folder (the installer refuses to run if a ``source`` folder already exists,
 so copy the lock file out of the old one first):
@@ -113,6 +115,26 @@ so copy the lock file out of the old one first):
    wget https://3dem.github.io/emhub-tomo/install.sh && chmod +x install.sh
    # or, on macOS: curl -fsSLO https://3dem.github.io/emhub-tomo/install.sh && chmod +x install.sh
    LOCK_FILE=requirements-lock.txt ./install.sh
+
+Redis
+------
+
+The installer always installs the Redis Python client (``redis`` from PyPI), used by the EMhub workers and by the Redis project lock
+of emwrap (``EMWRAP_PROJECT_LOCK=redis``). In a conda environment it also installs the Redis server (``redis-server`` from
+conda-forge), unless ``REDIS_SERVER=0`` is set. There are no usable pip packages of the server, so with a venv install it with your
+system package manager instead (e.g. ``dnf install redis``, ``apt install redis-server`` or ``brew install redis``).
+
+To add both to an existing installation, from its activated environment (``source bashrc``). The client is pure Python, so it
+runs on any platform; for the server, set ``CONDA_OVERRIDE_GLIBC`` to the oldest glibc that must run the environment (as in
+`Older Platforms (e.g. RHEL8)`_), and check with ``--dry-run`` first which packages conda would change:
+
+.. code-block:: bash
+
+   pip install --only-binary=:all: redis
+   CONDA_OVERRIDE_GLIBC=2.28 conda install --dry-run -c conda-forge redis-server
+   CONDA_OVERRIDE_GLIBC=2.28 conda install -c conda-forge redis-server
+
+The server only needs to run on the machine of the EMhub server; it is configured with the ``redis.conf`` file in the EMhub instance folder.
 
 Re-activating the Environment
 --------------------------------

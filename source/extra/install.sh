@@ -25,6 +25,11 @@
 #                    reproduce an installation. Overrides PIN_MODE.
 #
 #   BRANCH           Git branch to clone for all repos (default: devel).
+#
+#   REDIS_SERVER     Install the Redis server ('redis-server' from conda-forge)
+#                    in the conda environment: 1 (default) or 0 to skip it.
+#                    There are no usable pip wheels of the server, so with a
+#                    venv it must be installed separately (e.g. dnf, apt, brew).
 
 set -e
 
@@ -37,6 +42,7 @@ SOURCE="source"
 REPOS="emtools emhub emwrap"
 BRANCH="${BRANCH:-devel}"
 PIN_MODE="${PIN_MODE:-latest}"
+REDIS_SERVER="${REDIS_SERVER:-1}"
 MIN_PY="3.10"
 CURRENT_STEP=""
 PATCHED_REPOS=""
@@ -300,6 +306,9 @@ install_dependencies() {
   fi
   # Needed to install the em* repos in editable mode without build isolation
   echo "setuptools>=77" >> "$REQ_FILE"
+  # Redis client (redis-py), used by EMhub workers and the emwrap Redis
+  # project lock. Added here so it is also installed from older lock files.
+  echo "redis" >> "$REQ_FILE"
 
   step "Downloading wheels"
   rm -rf "$WHEELHOUSE"
@@ -308,6 +317,24 @@ install_dependencies() {
 
   step "Installing dependencies from ${WHEELHOUSE}"
   run_cmd "$PYTHON" -m pip install --only-binary=:all: --no-index --find-links "$WHEELHOUSE" -r "$REQ_FILE"
+}
+
+# The Redis server has no usable pip wheels, so it comes from conda-forge
+# (glibc >= 2.17, fine for RHEL8). Installed before the pip packages, as conda
+# recommends. With a target glibc, conda solves as if the machine had it.
+install_redis_server() {
+  [ "$REDIS_SERVER" = "1" ] || return 0
+  step "Installing Redis server"
+  if [ "$ENV_TYPE" != "conda" ]; then
+    echo -e "    ${RED}Not a conda environment, install redis-server separately (e.g. dnf, apt or brew)${NORMAL}"
+    return 0
+  fi
+  local ENV_ARGS=()
+  if [ -n "$TARGET_GLIBC" ]; then
+    ENV_ARGS=(env "CONDA_OVERRIDE_GLIBC=${TARGET_GLIBC}")
+  fi
+  run_cmd "${ENV_ARGS[@]}" "${CONDA_EXE:-conda}" install -y -p "$CONDA_PREFIX" -c conda-forge redis-server
+  echo -e "    ${GREEN}$("${CONDA_PREFIX}/bin/redis-server" --version)${NORMAL}"
 }
 
 # The em* repos are pure Python. Installing them without dependencies and
@@ -492,6 +519,7 @@ if [ -d "$SOURCE" ]; then
 fi
 
 clone_repos
+install_redis_server
 install_dependencies
 install_repos
 

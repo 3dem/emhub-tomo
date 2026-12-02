@@ -308,6 +308,9 @@ Jobs wrapping native `Relion`_ programs, plus a couple of thin Relion-adjacent u
    * - ``emw-relion-mask_create``
      - *(none -- falls back to the job id)*
      - --
+   * - ``emw-relion-transform_volume``
+     - Relion Transform Volume
+     - TransformVolume
 
 PyTOM
 ~~~~~
