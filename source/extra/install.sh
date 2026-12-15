@@ -24,7 +24,8 @@
 #                    'requirements-lock.txt' written by a previous run) to
 #                    reproduce an installation. Overrides PIN_MODE.
 #
-#   BRANCH           Git branch to clone for all repos (default: devel).
+#   BRANCH           Git branch to clone for all repos (default: devel);
+#                    the repos without it use devel.
 #
 #   REDIS_SERVER     Install the Redis server ('redis-server' from conda-forge)
 #                    in the conda environment: 1 (default) or 0 to skip it.
@@ -227,9 +228,17 @@ restore_version_files() {
 clone_repos() {
   local REPO
   run_cmd mkdir "$SOURCE"
+  local URL REPO_BRANCH
   for REPO in $REPOS; do
-    step "Cloning ${REPO} (${BRANCH})"
-    run_cmd git clone --branch "$BRANCH" "https://github.com/3dem/${REPO}.git" "${SOURCE}/${REPO}"
+    URL="https://github.com/3dem/${REPO}.git"
+    REPO_BRANCH="$BRANCH"
+    # A feature branch may exist only in some repos: devel for the others
+    if [ "$BRANCH" != "devel" ] && ! git ls-remote --exit-code --heads "$URL" "$BRANCH" > /dev/null 2>&1; then
+      echo "    No '${BRANCH}' branch in ${REPO}, using devel"
+      REPO_BRANCH="devel"
+    fi
+    step "Cloning ${REPO} (${REPO_BRANCH})"
+    run_cmd git clone --branch "$REPO_BRANCH" "$URL" "${SOURCE}/${REPO}"
   done
 }
 
@@ -479,22 +488,22 @@ EOF
   chmod +x "$SOURCE_FILE"
 }
 
-generate_emh_tomo_script() {
-  step "Generating emh-tomo script"
-  cat > emh-tomo << 'EOF'
+generate_emh_script() {
+  step "Generating emh script"
+  cat > emh << 'EOF'
 #!/bin/bash
 
-# Auto-generated entry-point script for the 'emh-tomo' command.
+# Auto-generated entry-point script for the 'emh' command.
 set -e
 
 DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 
 # '--update' writes 'emwrap.bashrc' and the 'scripts' folder here, next to
 # this script, regardless of the directory the command is run from.
-export EMHUB_TOMO_HOME="${DIR}"
+export EMH_HOME="${DIR}"
 
 # 'emwrap.bashrc' sources 'bashrc' and also exports EMWRAP_CONFIG. It does
-# not exist yet the first time, before './emh-tomo --update' creates it.
+# not exist yet the first time, before './emh --update' creates it.
 if [ -f "${DIR}/emwrap.bashrc" ]; then
   . "${DIR}/emwrap.bashrc"
 else
@@ -503,7 +512,7 @@ fi
 
 python -m emwrap.tomo "$@"
 EOF
-  chmod 755 emh-tomo
+  chmod 755 emh
 }
 
 # ============================================================================
@@ -531,10 +540,10 @@ step "Writing ${SOURCE}/requirements-lock.txt"
 rm -rf "${SOURCE}/wheelhouse"
 
 generate_activate_script
-generate_emh_tomo_script
+generate_emh_script
 
 step "Setting up configuration files and scripts folder"
-run_cmd ./emh-tomo --update
+run_cmd ./emh --update
 
 echo -e "\n${GREEN}${BOLD}Installation complete!${NORMAL}"
 echo -e "    Activate the environment with: ${BOLD}source bashrc${NORMAL}"
