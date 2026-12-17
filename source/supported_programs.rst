@@ -43,35 +43,38 @@ After the installation, there is a *scripts* folder with a launcher script for e
 Warp Launcher
 ~~~~~~~~~~~~~
 
-In the following example, Warp is loaded from the available modules, together with Aretomo2, version 1.0.0.
+A launcher receives the command to run (the program and its arguments), sets up the environment and runs it. The
+launcher shipped with **emwrap** loads Warp from an SBGrid installation, pinning its version:
 
 .. code-block:: bash
 
    #!/bin/bash
 
-   PROGRAM=$1
-   shift
+   . /programs/sbgrid.shrc
+   export WARP_X=2.0.0dev36
 
-   export MODULES="warp/2.0dev33-latest aretomo2/1.0.0"
-   echo Loading modules $MODULES
-   module load -s $MODULES
+   "$@"
 
-   $PROGRAM $@
-
-Or, if we are loading Warp from an SBGrid installation, the launcher could be something like:
+Or, if Warp is available through environment modules:
 
 .. code-block:: bash
 
    #!/bin/bash
 
-   PROGRAM=$1
-   shift
+   module load -s warp/2.0.0dev36
 
-   export SBGRID=/programs/sbgrid.shrc
-   source $SBGRID
-   echo "Loading Warp from SBGrid file: ${SBGRID}."
+   "$@"
 
-   $PROGRAM $@
+Or from a conda environment:
+
+.. code-block:: bash
+
+   #!/bin/bash
+
+   source /path/to/miniforge3/etc/profile.d/conda.sh
+   conda activate warp
+
+   "$@"
 
 Relion Launcher
 ~~~~~~~~~~~~~~~
@@ -96,10 +99,21 @@ All Relion jobs also have a *RELION* parameter (``launcher_relion``) in the *Lau
 Other Launchers
 ~~~~~~~~~~~~~~~
 
-**emwrap** is still under development, and more tools will be integrated in the future. Right now, apart from Warp and Relion, it might be helpful to configure the following launchers:
+The other launchers follow the same pattern: set up the environment of the program, then run the command they receive.
+A few of them call a fixed program and only receive its arguments (``aretomo2.sh``, ``aretomo3.sh``, ``motioncor3.sh``
+and ``ctffind5.sh``). For example, the AreTomo3 launcher:
 
-* PyTOM launcher: for 3D template matching
-* IMOD launcher: for etomo tilt-series alignment
+.. code-block:: bash
+
+   #!/bin/bash
+
+   . /programs/sbgrid.shrc
+
+   AreTomo3 "$@"
+
+Programs installed in their own conda environment (DenoisET, MissAlignment, MaskSeg, relion-warp-convert) use a launcher
+that activates it, as in the conda example above. See the :ref:`supported-programs` table below for the launcher of
+each program, and the *scripts* folder of your installation for all of them.
 
 .. _supported-programs:
 
@@ -140,7 +154,7 @@ been tested. Most programs are also available through
      - ``PYTME``
      - ``pytme_launcher.sh``
      - 0.3.6 (0.3.3 in SBGrid)
-     - `pyTME docs <https://kosinskilab.github.io/pyTME/>`_
+     - `pyTME docs <https://kosinskilab.github.io/pytme/>`_
    * - AreTomo2
      - ``ARETOMO2``
      - ``aretomo2.sh``
@@ -207,7 +221,7 @@ Supported Jobs
 
 The job types currently implemented in **emwrap** for CryoET processing (plus the SPA jobs used for on-the-fly preprocessing), grouped by the external package they wrap. This list follows the built-in configuration, ``emwrap/config/emwrap_config.json`` (``ProcessingConfig.get_jobs()`` and ``ProcessingConfig.get_packages()``); every job listed here ships with a matching form under ``emwrap/config/forms`` -- see :doc:`job_forms` for how those forms are structured.
 
-.. _Warp: https://warpem.github.io/
+.. _Warp: https://warpem.github.io/warp/
 .. _Relion: https://relion.readthedocs.io/en/latest/STA_tutorial/Introduction.html
 .. _PyTOM: https://github.com/SBC-Utrecht/pytom-match-pick
 .. _pyTME: https://github.com/KosinskiLab/pyTME

@@ -62,7 +62,7 @@ WarpApofTutorial
 
 5 apoferritin (ApoF) tilt series from `EMPIAR-10491 <https://www.ebi.ac.uk/empiar/EMPIAR-10491/>`_,
 the same dataset used by Warp's own
-`WarpTools tilt series quick start guide <https://warpem.github.io/user_guide/warptools/quick_start_warptools_tilt_series/>`_.
+`WarpTools tilt series quick start guide <https://warpem.github.io/warp/user_guide/warptools/quick_start_warptools_tilt_series/>`_.
 This is the dataset used by the ``apof_warp`` and ``apof_aretomo3`` automated tests (see
 :doc:`running_tests`), and by the :doc:`warp_apof_tutorial` walkthrough.
 

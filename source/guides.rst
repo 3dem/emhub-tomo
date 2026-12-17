@@ -17,3 +17,9 @@ done as part of a larger processing project.
    * - :doc:`guide_particles_comparison`
      - Merge two sets of coordinates/particles, analyze their intersection and differences per
        tomogram, and remove particles close to the edges of the tomograms.
+
+.. toctree::
+   :hidden:
+
+   guide_tomogram_mask
+   guide_particles_comparison

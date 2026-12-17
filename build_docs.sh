@@ -6,7 +6,7 @@
 #   --open    open build/html/index.html when done
 #
 # Python environment: it loads the emstack conda environment through
-# ../bashrc (emhub-py314, which has sphinx, furo and myst-parser). If that
+# ../bashrc (emhub-py314, which has sphinx and furo). If that
 # file is not there, it falls back to the local .venv of this repository.
 
 set -e
@@ -41,9 +41,9 @@ else
 fi
 
 # Check the build dependencies (same as .github/workflows/deploy.yml)
-if ! python -c "import sphinx, furo, myst_parser" 2>/dev/null; then
+if ! python -c "import sphinx, furo" 2>/dev/null; then
     echo "ERROR: missing build dependencies in $(command -v python)"
-    echo "Install them with: pip install sphinx furo myst-parser"
+    echo "Install them with: pip install sphinx furo"
     exit 1
 fi
 

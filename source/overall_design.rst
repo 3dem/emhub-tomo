@@ -65,7 +65,7 @@ Flexibility Without a New Format
 Flexibility comes from a few small, declarative layers rather than from a new data model.
 
 Job forms
-   Each job type ships a ``form.json`` file (in ``emwrap/config/forms``) that defines sections,
+   Each job type ships a form, a JSON file in ``emwrap/config/forms``, that defines sections,
    parameter types, conditions, validators and tables. The ``pointerClass`` attribute (for example
    ``Tomograms``, ``Volume`` or ``VolumeMask``) gives inputs a light typing, so the UI only offers
    compatible upstream outputs. See :doc:`job_forms`.
@@ -142,6 +142,8 @@ through a service adapter. It provides:
 * Live job logs.
 * Viewers for tilt series, per-tilt defocus and motion, tomogram slices with 3D coordinate overlays,
   volume slices and isosurfaces, FSC curves, and M populations.
+* Interactive tools that run in the browser, such as manual particle picking, drawing tomogram masks
+  and the form wizards.
 
 Deployment is geared toward remote and HPC hosts. ``./emh --run`` starts the server on a free
 port, prints a ready-to-use ``ssh -L`` tunnel command, and logs the admin user in automatically for

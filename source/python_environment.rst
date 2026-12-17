@@ -23,7 +23,7 @@ Once conda is available, create and activate the environment used for the instal
 
 .. code-block:: bash
 
-   conda create -y --name=emhub-tomo python=3.14 && conda activate emhub-tomo
+   conda create -y --name=emhub python=3.14 && conda activate emhub
 
 Using Python 3.14 + venv Instead
 ---------------------------------

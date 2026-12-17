@@ -6,9 +6,9 @@
 Welcome to EMhub-Tomo!
 ======================
 
-**EMhub-Tomo** is a platform for CryoET data processing that facilitates the execution of heterogenous pipelines in a flexible and structured way.
+**EMhub-Tomo** is a platform for CryoET data processing that facilitates the execution of heterogeneous pipelines in a flexible and structured way.
 It is based on the **emwrap** library, which provides Python wrappers for executing external programs in a consistent way. 
-Proccessing jobs and projects are compatible with the Relion data model, but extended with a form definition for the job parameters and 
+Processing jobs and projects are compatible with the Relion data model, but extended with a form definition for the job parameters and 
 GUI layout. **EMhub-Tomo** provides a web interface based on **emhub** and **ScipionWeb** components for displaying the processing pipeline 
 and visualizing the results. Defined jobs can also be executed from Relion's GUI (*work in progress*).
 
@@ -188,16 +188,21 @@ native Relion job would -- so pipelines built from **EMhub-Tomo** jobs stay visi
 On top of that convention, each job type ships its own form, a JSON file (see ``emwrap/config/forms``) describing the 
 parameters shown to the user and how they are organized in the Form UI. See :doc:`job_forms` for the full reference.
 
-See :ref:`supported-jobs` for the job types currently implemented for CryoET processing, grouped software package 
-(Warp, Relion, PyTOM, AreTomo, and emwrap's own jobs).
+See :ref:`supported-jobs` for the job types currently implemented for CryoET processing, grouped by software package 
+(Warp, Relion, PyTOM, pyTME, AreTomo, and emwrap's own jobs).
 
 
 Workflows
 .........
 
-Workflows are defined in the `workflows` folder. Each workflow is a JSON file that defines the jobs to be executed 
-in sequence, together with the parameters passed to each. The idea is that processing pipelines built in **EMhub-Tomo** 
-can be exported as workflows and reused in other projects.
+A workflow is a JSON file that defines a list of jobs, the parameters passed to each one, and the links between them.
+Loading a workflow into a project creates all its jobs at once, ready to run. The idea is that processing pipelines built
+in **EMhub-Tomo** can be exported as workflows and reused in other projects.
+
+The workflows offered when loading one come from two places: the built-in ones shipped with **emwrap**
+(``emwrap/config/workflows``, e.g. the ``apof-warp-tutorial-part1`` and ``apof-warp-tutorial-part2`` workflows of the
+tutorial) and the site ones, the JSON files in the ``workflows`` folder of the installation. A site workflow with the
+name of a built-in one overrides it. See :doc:`overall_design` for the format of a workflow.
 
 
 Tutorials and Guides
@@ -215,6 +220,13 @@ creating and opening a project, loading the two predefined workflows (``apof-war
 particle picking and the first Relion refinement, and ``apof-warp-tutorial-part2`` for the M refinements), working
 with the job forms, and inspecting the results: tomograms with the picked coordinates, the initial model, and the
 final map with its FSC curves after the M refinements.
+
+Guides
+......
+
+* :doc:`guide_tomogram_mask` -- draw masks on a few tomograms, train a model with them, and infer the masks of the rest.
+* :doc:`guide_particles_comparison` -- compare and merge two sets of coordinates/particles, and remove the particles
+  close to the edges of the tomograms.
 
 
 .. toctree::

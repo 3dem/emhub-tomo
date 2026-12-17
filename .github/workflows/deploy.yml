@@ -31,7 +31,7 @@ jobs:
 
       - name: Install Dependencies
         run: |
-          pip install sphinx furo myst-parser
+          pip install sphinx furo
 
       - name: Build HTML Pages
         run: |
