@@ -24,7 +24,13 @@
 #                    'requirements-lock.txt' written by a previous run) to
 #                    reproduce an installation. Overrides PIN_MODE.
 #
-#   BRANCH           Git branch to clone for all repos (default: devel).
+#   BRANCH           Git branch to clone for all repos (default: devel);
+#                    the repos without it use devel.
+#
+#   REDIS_SERVER     Install the Redis server ('redis-server' from conda-forge)
+#                    in the conda environment: 1 (default) or 0 to skip it.
+#                    There are no usable pip wheels of the server, so with a
+#                    venv it must be installed separately (e.g. dnf, apt, brew).
 
 set -e
 
@@ -37,6 +43,7 @@ SOURCE="source"
 REPOS="emtools emhub emwrap"
 BRANCH="${BRANCH:-devel}"
 PIN_MODE="${PIN_MODE:-latest}"
+REDIS_SERVER="${REDIS_SERVER:-1}"
 MIN_PY="3.10"
 CURRENT_STEP=""
 PATCHED_REPOS=""
@@ -221,9 +228,17 @@ restore_version_files() {
 clone_repos() {
   local REPO
   run_cmd mkdir "$SOURCE"
+  local URL REPO_BRANCH
   for REPO in $REPOS; do
-    step "Cloning ${REPO} (${BRANCH})"
-    run_cmd git clone --branch "$BRANCH" "https://github.com/3dem/${REPO}.git" "${SOURCE}/${REPO}"
+    URL="https://github.com/3dem/${REPO}.git"
+    REPO_BRANCH="$BRANCH"
+    # A feature branch may exist only in some repos: devel for the others
+    if [ "$BRANCH" != "devel" ] && ! git ls-remote --exit-code --heads "$URL" "$BRANCH" > /dev/null 2>&1; then
+      echo "    No '${BRANCH}' branch in ${REPO}, using devel"
+      REPO_BRANCH="devel"
+    fi
+    step "Cloning ${REPO} (${REPO_BRANCH})"
+    run_cmd git clone --branch "$REPO_BRANCH" "$URL" "${SOURCE}/${REPO}"
   done
 }
 
@@ -300,6 +315,9 @@ install_dependencies() {
   fi
   # Needed to install the em* repos in editable mode without build isolation
   echo "setuptools>=77" >> "$REQ_FILE"
+  # Redis client (redis-py), used by EMhub workers and the emwrap Redis
+  # project lock. Added here so it is also installed from older lock files.
+  echo "redis" >> "$REQ_FILE"
 
   step "Downloading wheels"
   rm -rf "$WHEELHOUSE"
@@ -308,6 +326,24 @@ install_dependencies() {
 
   step "Installing dependencies from ${WHEELHOUSE}"
   run_cmd "$PYTHON" -m pip install --only-binary=:all: --no-index --find-links "$WHEELHOUSE" -r "$REQ_FILE"
+}
+
+# The Redis server has no usable pip wheels, so it comes from conda-forge
+# (glibc >= 2.17, fine for RHEL8). Installed before the pip packages, as conda
+# recommends. With a target glibc, conda solves as if the machine had it.
+install_redis_server() {
+  [ "$REDIS_SERVER" = "1" ] || return 0
+  step "Installing Redis server"
+  if [ "$ENV_TYPE" != "conda" ]; then
+    echo -e "    ${RED}Not a conda environment, install redis-server separately (e.g. dnf, apt or brew)${NORMAL}"
+    return 0
+  fi
+  local ENV_ARGS=()
+  if [ -n "$TARGET_GLIBC" ]; then
+    ENV_ARGS=(env "CONDA_OVERRIDE_GLIBC=${TARGET_GLIBC}")
+  fi
+  run_cmd "${ENV_ARGS[@]}" "${CONDA_EXE:-conda}" install -y -p "$CONDA_PREFIX" -c conda-forge redis-server
+  echo -e "    ${GREEN}$("${CONDA_PREFIX}/bin/redis-server" --version)${NORMAL}"
 }
 
 # The em* repos are pure Python. Installing them without dependencies and
@@ -452,22 +488,22 @@ EOF
   chmod +x "$SOURCE_FILE"
 }
 
-generate_emh_tomo_script() {
-  step "Generating emh-tomo script"
-  cat > emh-tomo << 'EOF'
+generate_emh_script() {
+  step "Generating emh script"
+  cat > emh << 'EOF'
 #!/bin/bash
 
-# Auto-generated entry-point script for the 'emh-tomo' command.
+# Auto-generated entry-point script for the 'emh' command.
 set -e
 
 DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 
 # '--update' writes 'emwrap.bashrc' and the 'scripts' folder here, next to
 # this script, regardless of the directory the command is run from.
-export EMHUB_TOMO_HOME="${DIR}"
+export EMH_HOME="${DIR}"
 
 # 'emwrap.bashrc' sources 'bashrc' and also exports EMWRAP_CONFIG. It does
-# not exist yet the first time, before './emh-tomo --update' creates it.
+# not exist yet the first time, before './emh --update' creates it.
 if [ -f "${DIR}/emwrap.bashrc" ]; then
   . "${DIR}/emwrap.bashrc"
 else
@@ -476,7 +512,7 @@ fi
 
 python -m emwrap.tomo "$@"
 EOF
-  chmod 755 emh-tomo
+  chmod 755 emh
 }
 
 # ============================================================================
@@ -492,6 +528,7 @@ if [ -d "$SOURCE" ]; then
 fi
 
 clone_repos
+install_redis_server
 install_dependencies
 install_repos
 
@@ -503,10 +540,10 @@ step "Writing ${SOURCE}/requirements-lock.txt"
 rm -rf "${SOURCE}/wheelhouse"
 
 generate_activate_script
-generate_emh_tomo_script
+generate_emh_script
 
 step "Setting up configuration files and scripts folder"
-run_cmd ./emh-tomo --update
+run_cmd ./emh --update
 
 echo -e "\n${GREEN}${BOLD}Installation complete!${NORMAL}"
 echo -e "    Activate the environment with: ${BOLD}source bashrc${NORMAL}"

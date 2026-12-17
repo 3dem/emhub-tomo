@@ -65,18 +65,19 @@ Flexibility Without a New Format
 Flexibility comes from a few small, declarative layers rather than from a new data model.
 
 Job forms
-   Each job type ships a ``form.json`` file (in ``emwrap/config/forms``) that defines sections,
+   Each job type ships a form, a JSON file in ``emwrap/config/forms``, that defines sections,
    parameter types, conditions, validators and tables. The ``pointerClass`` attribute (for example
    ``Tomograms``, ``Volume`` or ``VolumeMask``) gives inputs a light typing, so the UI only offers
    compatible upstream outputs. See :doc:`job_forms`.
 
 Program launchers
-   Small bash scripts, configured in the *programs* section of ``EMWRAP_CONFIG``, hide site-specific
+   Small bash scripts, configured in the *programs* section of the site configuration
+   (``emwrap_config.json``), hide site-specific
    details such as cluster modules, SBGrid or conda environments. The wrappers never need to know how
    Warp or Relion are installed locally. See :doc:`supported_programs`.
 
 Cluster queues
-   Also configured in ``EMWRAP_CONFIG``, with a job script template per queue (SLURM, LSF, ...)
+   Also configured in the site configuration, with a job script template per queue (SLURM, LSF, ...)
    and user-selectable parameters such as the GPU type. See :doc:`queues`.
 
 Uniform wrappers
@@ -141,8 +142,10 @@ through a service adapter. It provides:
 * Live job logs.
 * Viewers for tilt series, per-tilt defocus and motion, tomogram slices with 3D coordinate overlays,
   volume slices and isosurfaces, FSC curves, and M populations.
+* Interactive tools that run in the browser, such as manual particle picking, drawing tomogram masks
+  and the form wizards.
 
-Deployment is geared toward remote and HPC hosts. ``./emh-tomo --run`` starts the server on a free
+Deployment is geared toward remote and HPC hosts. ``./emh --run`` starts the server on a free
 port, prints a ready-to-use ``ssh -L`` tunnel command, and logs the admin user in automatically for
 the single-user use case.
 
@@ -153,7 +156,7 @@ Current Status
 Some parts of the design are still in progress:
 
 * Running **EMhub-Tomo** jobs from the Relion GUI is a work in progress, although the dispatcher
-  entry point (``emh-tomo --submit``, configured as ``relion_dispatcher`` in ``EMWRAP_CONFIG``)
+  entry point (``emh --submit``, configured as ``relion_dispatcher`` in the site configuration)
   already exists.
 * Job input validation against the form definitions is still being completed.
 * Exporting a workflow currently writes the JSON file to the project root.

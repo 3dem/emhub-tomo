@@ -6,67 +6,75 @@ Program Launchers
 
 In **emwrap**, external programs can be defined by specifying "program launchers". The idea of the launcher is to create a bash script that wraps the program call and sets up the necessary environment. For example, the launcher can load cluster modules, source bash files, or set up environment variables. In that way, the code from **emwrap** just needs to call the launcher without taking care of local installation details.
 
-Jobs implemented in **emwrap** itself are launched via ``emh-tomo --launch MODULE`` (configured as the default ``EMWRAP`` launcher in *EMWRAP_CONFIG*, typically ``$ROOT/emh-tomo --launch``). Submitting jobs from the Relion GUI uses the ``relion_dispatcher`` entry in *EMWRAP_CONFIG* (typically ``$ROOT/emh-tomo --submit``).
+Jobs implemented in **emwrap** itself are launched via ``emh --launch MODULE`` (configured as the ``EMWRAP`` launcher, typically ``${CONFIG_DIR}/emh --launch``). Submitting jobs from the Relion GUI uses the ``relion_dispatcher`` entry of the configuration (typically ``${CONFIG_DIR}/emh --submit``).
 
-There is a section in the *EMWRAP_CONFIG* variable related to the launchers:
+Launchers are defined in the *programs* section of the site configuration file, ``emwrap_config.json`` in the installation folder (the file the *EMWRAP_CONFIG* variable points to):
 
 .. code-block:: json
 
    "programs": {
-        "EMWRAP": {"launcher": "$ROOT/emh-tomo --launch"},
-        "WARP": {"launcher": "$SCRIPTS/warp_launcher.sh"},
-        "PYTOM": {"launcher": "$SCRIPTS/pytom_launcher.sh"},
-        "RELION": {"launcher": "$SCRIPTS/relion_launcher.sh"},
-        "MOTIONCOR2": {"launcher": "$SCRIPTS/motioncor2.sh"},
-        "MOTIONCOR3": {"launcher": "$SCRIPTS/motioncor3.sh", "version": 3},
-        "ARETOMO2": {"launcher": "$SCRIPTS/aretomo2.sh"},
-        "ARETOMO3": {"launcher": "$SCRIPTS/aretomo3.sh"},
-        "IMOD": {"launcher": "$SCRIPTS/imod_launcher.sh"},
-        "CTFFIND": {"launcher": "$SCRIPTS/ctffind5.sh", "version": 5},
+        "EMWRAP": {"launcher": "${CONFIG_DIR}/emh --launch"},
+        "WARP": {"launcher": "${SITE_SCRIPTS}/warp_launcher.sh"},
+        "PYTOM": {"launcher": "${SITE_SCRIPTS}/pytom_launcher.sh"},
+        "PYTME": {"launcher": "${SITE_SCRIPTS}/pytme_launcher.sh"},
+        "RELION": {"launcher": "${SITE_SCRIPTS}/relion_launcher.sh"},
+        "MOTIONCOR3": {"launcher": "${SITE_SCRIPTS}/motioncor3.sh", "version": 3},
+        "ARETOMO2": {"launcher": "${SITE_SCRIPTS}/aretomo2.sh"},
+        "ARETOMO3": {"launcher": "${SITE_SCRIPTS}/aretomo3.sh"},
+        "IMOD": {"launcher": "${SITE_SCRIPTS}/imod_launcher.sh"},
+        "CTFFIND": {"launcher": "${SITE_SCRIPTS}/ctffind5.sh", "version": 5},
         "CRYOLO": {
-            "launcher": "$SCRIPTS/cryolo_launcher.sh",
+            "launcher": "${SITE_SCRIPTS}/cryolo_launcher.sh",
             "model": "/path/to/cryolo/gmodel_phosnet_202005_nn_N63_c17.h5",
             "janni_model": "/path/to/cryolo/gmodel_janni_20190703.h5"
         },
-        "CRYOCARE": {"launcher": "$SCRIPTS/cryocare_launcher.sh"},
-        "DENOISET": {"launcher": "$SCRIPTS/denoiset_launcher.sh"},
-        "MISSALIGNMENT": {"launcher": "$SCRIPTS/missalignment.sh"}
+        "DENOISET": {"launcher": "${SITE_SCRIPTS}/denoiset.sh"},
+        "MISSALIGNMENT": {"launcher": "${SITE_SCRIPTS}/missalignment.sh"},
+        "MASKSEG": {"launcher": "${SITE_SCRIPTS}/maskseg.sh"},
+        "RELION_WARP_CONVERT": {"launcher": "${SITE_SCRIPTS}/relion_warp_convert.sh"}
     }
 
-After the installation, there is a *scripts* folder that is created with some of the launcher scripts, but YOU MIGHT NEED TO MODIFY them to work in your environment. In the following sections, there are some examples of launchers.
+``${CONFIG_DIR}`` is the folder of the site configuration file (the installation folder) and ``${SITE_SCRIPTS}`` is its
+``scripts`` folder. Environment variables can be used as well. Only the programs needed by the jobs you run have to work:
+``./emh --config check`` reports the launchers that are missing.
+
+After the installation, there is a *scripts* folder with a launcher script for each of these programs, but YOU MIGHT NEED TO MODIFY them to work in your environment. ``./emh --update`` adds the launchers of new programs, both the script and its *programs* entry, without changing the existing ones. In the following sections, there are some examples of launchers.
 
 Warp Launcher
 ~~~~~~~~~~~~~
 
-In the following example, Warp is loaded from the available modules, together with Aretomo2, version 1.0.0.
+A launcher receives the command to run (the program and its arguments), sets up the environment and runs it. The
+launcher shipped with **emwrap** loads Warp from an SBGrid installation, pinning its version:
 
 .. code-block:: bash
 
    #!/bin/bash
 
-   PROGRAM=$1
-   shift
+   . /programs/sbgrid.shrc
+   export WARP_X=2.0.0dev36
 
-   export MODULES="warp/2.0dev33-latest aretomo2/1.0.0"
-   echo Loading modules $MODULES
-   module load -s $MODULES
+   "$@"
 
-   $PROGRAM $@
-
-Or, if we are loading Warp from an SBGrid installation, the launcher could be something like:
+Or, if Warp is available through environment modules:
 
 .. code-block:: bash
 
    #!/bin/bash
 
-   PROGRAM=$1
-   shift
+   module load -s warp/2.0.0dev36
 
-   export SBGRID=/programs/sbgrid.shrc
-   source $SBGRID
-   echo "Loading Warp from SBGrid file: ${SBGRID}."
+   "$@"
 
-   $PROGRAM $@
+Or from a conda environment:
+
+.. code-block:: bash
+
+   #!/bin/bash
+
+   source /path/to/miniforge3/etc/profile.d/conda.sh
+   conda activate warp
+
+   "$@"
 
 Relion Launcher
 ~~~~~~~~~~~~~~~
@@ -86,25 +94,36 @@ programs itself, so the launcher does not handle MPI. For example, loading Relio
     "$@"
 
 All Relion jobs also have a *RELION* parameter (``launcher_relion``) in the *Launchers* group of their form, which overrides the
-``RELION`` launcher from *EMWRAP_CONFIG* for that job only, e.g. to try a different Relion version.
+``RELION`` launcher of the site configuration for that job only, e.g. to try a different Relion version.
 
 Other Launchers
 ~~~~~~~~~~~~~~~
 
-**emwrap** is still under development, and more tools will be integrated in the future. Right now, apart from Warp and Relion, it might be helpful to configure the following launchers:
+The other launchers follow the same pattern: set up the environment of the program, then run the command they receive.
+A few of them call a fixed program and only receive its arguments (``aretomo2.sh``, ``aretomo3.sh``, ``motioncor3.sh``
+and ``ctffind5.sh``). For example, the AreTomo3 launcher:
 
-* PyTOM launcher: for 3D template matching
-* IMOD launcher: for etomo tilt-series alignment
+.. code-block:: bash
+
+   #!/bin/bash
+
+   . /programs/sbgrid.shrc
+
+   AreTomo3 "$@"
+
+Programs installed in their own conda environment (DenoisET, MissAlignment, MaskSeg, relion-warp-convert) use a launcher
+that activates it, as in the conda example above. See the :ref:`supported-programs` table below for the launcher of
+each program, and the *scripts* folder of your installation for all of them.
 
 .. _supported-programs:
 
 Supported Programs
 ------------------
 
-The table below lists the external programs that **EMhub-Tomo** runs under the hood, the version
-set in the launcher templates shipped with **emwrap** (``emwrap/config/scripts``), and where to find
-installation instructions. These are the versions used for development and testing. Other
-versions may work, but they have not been tested. Most programs are also available through
+The table below lists the external programs that **EMhub-Tomo** runs under the hood, the launcher
+template shipped with **emwrap** (``emwrap/config/scripts``), the version used for development and
+testing, and where to find installation instructions. Other versions may work, but they have not
+been tested. Most programs are also available through
 `SBGrid <https://sbgrid.org/>`_, which is how several of the example launchers load them.
 
 .. list-table::
@@ -131,6 +150,11 @@ versions may work, but they have not been tested. Most programs are also availab
      - ``pytom_launcher.sh``
      - 0.13.2
      - `pytom-match-pick docs <https://sbc-utrecht.github.io/pytom-match-pick/>`_
+   * - pyTME
+     - ``PYTME``
+     - ``pytme_launcher.sh``
+     - 0.3.6 (0.3.3 in SBGrid)
+     - `pyTME docs <https://kosinskilab.github.io/pytme/>`_
    * - AreTomo2
      - ``ARETOMO2``
      - ``aretomo2.sh``
@@ -156,6 +180,16 @@ versions may work, but they have not been tested. Most programs are also availab
      - ``missalignment.sh``
      - conda env ``miss-alignment``
      - `MissAlignment on GitHub <https://github.com/warpem/miss-alignment>`_
+   * - relion-warp-convert
+     - ``RELION_WARP_CONVERT``
+     - ``relion_warp_convert.sh``
+     - conda env with ``warpylib`` (e.g. ``miss-alignment``)
+     - `relion-warp-convert on GitHub <https://github.com/3dem/relion-warp-convert>`_
+   * - MaskSeg (nnU-Net v2)
+     - ``MASKSEG``
+     - ``maskseg.sh``
+     - conda env ``maskseg``
+     - ``emwrap/maskseg/README.md``
    * - MotionCor3 (SPA)
      - ``MOTIONCOR3``
      - ``motioncor3.sh``
@@ -176,17 +210,21 @@ versions may work, but they have not been tested. Most programs are also availab
 
    The Warp tilt-series alignment job (``emw-warp-tsalign``) also calls AreTomo2/AreTomo3 or IMOD,
    depending on the alignment method selected, so those launchers must work for the Warp pipeline too.
+   ``RELION_WARP_CONVERT`` is used after MissAlignment and M refinements, to write the refined Warp
+   alignments back as RELION tilt series (when it is not defined, the ``MISSALIGNMENT`` launcher is
+   used instead). ``MASKSEG`` is only needed by the mask segmentation job (``emw-maskseg``).
 
 .. _supported-jobs:
 
 Supported Jobs
 --------------
 
-The job types currently implemented in **emwrap** for CryoET processing (plus the SPA jobs used for on-the-fly preprocessing), grouped by the external package they wrap. This list is generated from ``ProcessingConfig.get_jobs()`` and ``ProcessingConfig.get_packages()`` (in ``emwrap/base/config.py``); every job listed here ships with a matching form under ``emwrap/config/forms`` -- see :doc:`job_forms` for how those forms are structured.
+The job types currently implemented in **emwrap** for CryoET processing (plus the SPA jobs used for on-the-fly preprocessing), grouped by the external package they wrap. This list follows the built-in configuration, ``emwrap/config/emwrap_config.json`` (``ProcessingConfig.get_jobs()`` and ``ProcessingConfig.get_packages()``); every job listed here ships with a matching form under ``emwrap/config/forms`` -- see :doc:`job_forms` for how those forms are structured.
 
-.. _Warp: https://warpem.github.io/
+.. _Warp: https://warpem.github.io/warp/
 .. _Relion: https://relion.readthedocs.io/en/latest/STA_tutorial/Introduction.html
 .. _PyTOM: https://github.com/SBC-Utrecht/pytom-match-pick
+.. _pyTME: https://github.com/KosinskiLab/pyTME
 .. _AreTomo: https://github.com/czimaginginstitute/AreTomo3
 
 emwrap
@@ -208,6 +246,9 @@ General-purpose jobs that are not specific to any external package.
    * - ``emw-subset-ts``
      - EMwrap Subset TS
      - EMwrap
+   * - ``emw-subset-particles``
+     - EMwrap Subset Particles
+     - EMwrap
    * - ``emw-tilt-analyze``
      - EMwrap Tilt Analyze
      - EMwrap
@@ -219,6 +260,27 @@ General-purpose jobs that are not specific to any external package.
      - EMwrap
    * - ``emw-merge-sets``
      - EMwrap Merge Sets
+     - EMwrap
+   * - ``emw-coordinates-compare``
+     - EMwrap Coordinates Compare
+     - EMwrap
+   * - ``emw-apply-mask``
+     - EMwrap Apply Mask
+     - EMwrap
+   * - ``emw-maskseg``
+     - EMwrap Mask Segmentation
+     - EMwrap
+   * - ``emw-mask-draw``
+     - EMwrap Mask Draw
+     - EMwrap
+   * - ``emw-manual-pick``
+     - EMwrap Manual Picking
+     - ManualPick
+   * - ``emw-geometry-mask``
+     - EMwrap Geometry Mask
+     - GeometryMask
+   * - ``emw-align-volumes``
+     - EMwrap Align Volumes
      - EMwrap
    * - ``emw-missalignment``
      - MissAlignment
@@ -243,9 +305,9 @@ Jobs wrapping `Warp`_.
    * - ``emw-warp-tsalign``
      - Warp Tilt Series Alignment
      - WarpTsAlign
-   * - ``emw-warp-ctfrec``
-     - Warp CTF and Reconstruction
-     - WarpCtfRec
+   * - ``emw-warp-reconstruct``
+     - Warp Reconstruction
+     - WarpReconstruct
    * - ``emw-warp-otf``
      - Warp OTF Preprocessing
      - WarpOtf
@@ -255,6 +317,9 @@ Jobs wrapping `Warp`_.
    * - ``emw-warp-mtools_create``
      - Warp M Create Population
      - WarpMCreatePopulation
+   * - ``emw-warp-mtools_add_species``
+     - Warp M Add Species
+     - WarpMAddSpecies
    * - ``emw-warp-mcore``
      - Warp MCore Refine
      - WarpMCore
@@ -264,6 +329,14 @@ Jobs wrapping `Warp`_.
    * - ``emw-warp-mtools_resample``
      - Warp M Resample
      - WarpMResample
+   * - ``emw-warp-mtools_subset``
+     - Warp M Subset Species
+     - WarpMSubset
+
+.. note::
+
+   ``emw-warp-reconstruct`` replaces the former ``emw-warp-ctfrec`` job. The old name is kept as an
+   alias, so existing projects and workflows that use it still work.
 
 Relion
 ~~~~~~
@@ -308,6 +381,9 @@ Jobs wrapping native `Relion`_ programs, plus a couple of thin Relion-adjacent u
    * - ``emw-relion-mask_create``
      - *(none -- falls back to the job id)*
      - --
+   * - ``emw-relion-transform_volume``
+     - Relion Transform Volume
+     - TransformVolume
 
 PyTOM
 ~~~~~
@@ -328,6 +404,23 @@ Jobs wrapping `PyTOM`_ for 3D template matching.
    * - ``emw-pytom``
      - PyTom Template Matching
      - PyTom
+
+pyTME
+~~~~~
+
+Jobs wrapping `pyTME`_ for 3D template matching.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 40 20
+   :width: 100%
+
+   * - Job
+     - Label
+     - Output
+   * - ``emw-pytme``
+     - pyTME Template Matching
+     - PyTME
 
 AreTomo
 ~~~~~~~
@@ -358,7 +451,7 @@ Jobs wrapping `AreTomo`_.
 SPA
 ~~~
 
-Single-particle (SPA) jobs, used by the SPA on-the-fly workflow (``config/workflows/spa-otf.json``) and the
+Single-particle (SPA) jobs, used by the SPA on-the-fly workflow (``config/workflows/internal/spa-otf.json``) and the
 ``spa_betagal`` test (see :doc:`running_tests`). They need the ``MOTIONCOR3``, ``CTFFIND``, ``CRYOLO`` and
 ``RELION`` launchers.
 

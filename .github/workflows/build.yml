@@ -1,0 +1,35 @@
+name: Build Documentation
+
+# Check that the site builds when a pull request is opened or updated.
+# The deployment itself is done by deploy.yml on pushes to main.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          pip install sphinx furo
+
+      # -W turns warnings (broken references, pages missing from the
+      # toctree...) into errors; --keep-going reports all of them
+      - name: Build HTML Pages
+        run: |
+          sphinx-build -b html -W --keep-going source build/html

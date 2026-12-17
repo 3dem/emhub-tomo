@@ -15,14 +15,10 @@ author = 'Jose Miguel De la Rosa Trevin, Daniel Marchan'
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
 
-extensions = []
-
 templates_path = ['_templates']
 exclude_patterns = []
 
-extensions = [
-    'myst_parser'
-]
+extensions = []
 
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output

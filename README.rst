@@ -17,8 +17,11 @@ The pages are written in reStructuredText under ``source/`` and built with Sphin
 
 .. code-block:: bash
 
-   pip install sphinx furo myst-parser
+   pip install sphinx furo
    make html    # output in build/html
+
+   # Or with the helper script, which also loads the Python environment
+   ./build_docs.sh [--clean] [--open]
 
 Every push to ``main`` rebuilds and deploys the site to GitHub Pages
 (see ``.github/workflows/deploy.yml``).
