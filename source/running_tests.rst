@@ -3,20 +3,20 @@ Running Tests
 
 **emwrap** ships integration tests that run a small real processing pipeline end-to-end (import, alignment, CTF, reconstruction, and optionally particle extraction/refinement) against a shared tilt-series dataset, and check that every job in the pipeline finishes successfully and produces the expected output files. There is also a single-particle (SPA) on-the-fly test, ``spa_betagal``, described at the end of this page.
 
-Tests are exposed as subcommands of the ``./emh-tomo`` entry point, through the ``--test`` action:
+Tests are exposed as subcommands of the ``./emh`` entry point, through the ``--test`` action:
 
 .. code-block:: bash
 
    # List the available tests
-   ./emh-tomo --test list
+   ./emh --test list
 
    # Show the options for a specific test
-   ./emh-tomo --test apof_warp -h
-   ./emh-tomo --test apof_aretomo3 -h
+   ./emh --test apof_warp -h
+   ./emh --test apof_aretomo3 -h
 
    # Run a test
-   ./emh-tomo --test apof_warp
-   ./emh-tomo --test apof_aretomo3
+   ./emh --test apof_warp
+   ./emh --test apof_aretomo3
 
 
 Test Data
@@ -85,7 +85,7 @@ Runs the Warp-based ApoF preprocessing pipeline (``TestApoFWarp``). It adds one 
 The ``--workflow`` choices run progressively more of the pipeline (the same jobs as the
 ``apof-warp-tutorial-part1`` and ``apof-warp-tutorial-part2`` workflows of the :doc:`warp_apof_tutorial`):
 
-* ``small`` -- preprocessing only: ``emw-import-ts``, ``emw-warp-mctf`` (motion correction and CTF), ``emw-warp-tsalign`` (tilt-series alignment), and ``emw-warp-ctfrec`` (3D CTF and reconstruction).
+* ``small`` -- preprocessing only: ``emw-import-ts``, ``emw-warp-mctf`` (motion correction and CTF), ``emw-warp-tsalign`` (tilt-series alignment), and ``emw-warp-reconstruct`` (3D CTF and reconstruction).
 * ``medium`` -- the ``small`` jobs plus template matching and particle export: ``emw-pytom-create_template``, ``emw-pytom``, and ``emw-warp-export_particles``.
 * ``large`` -- all of part1: the ``medium`` jobs plus ``relion.initialmodel.tomo``, ``relion.refine3d.tomo``, ``emw-relion-mask_create``, and ``emw-warp-mtools_create`` (the M population).
 * ``full`` -- part1 chained with the part2 M refinements (``emw-warp-mcore``, ``emw-warp-estimate_weights``, ``emw-warp-mtools_resample``).
@@ -97,35 +97,54 @@ Examples:
 .. code-block:: bash
 
    # Run the default (small) workflow with a temporary project folder
-   ./emh-tomo --test apof_warp
+   ./emh --test apof_warp
 
    # Run the medium workflow, keeping outputs, using 2 GPUs
-   ./emh-tomo --test apof_warp --workflow medium --project /tmp/apof_warp_run --gpus 2
+   ./emh --test apof_warp --workflow medium --project /tmp/apof_warp_run --gpus 2
 
    # Only check that the workflow and test data are set up correctly
-   ./emh-tomo --test apof_warp --dry
+   ./emh --test apof_warp --dry
 
 
 apof_aretomo3
 ..............
 
-Runs the AreTomo3-based ApoF preprocessing pipeline (``TestAretomo3ApoF``): ``emw-import-ts`` followed by ``emw-aretomo3``, which performs tilt-series alignment and reconstruction in a single job. It does not add any options beyond the `Common Options`_.
+Runs the AreTomo3-based ApoF preprocessing pipeline (``TestAretomo3ApoF``), always starting with ``emw-import-ts``. It adds one extra option on top of the common ones:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 60 20
+   :width: 100%
+
+   * - Option
+     - Description
+     - Default
+   * - ``--workflow``, ``-w {pipeline,modular,full}``
+     - Selects which AreTomo3 jobs to run (see below).
+     - ``pipeline``
+
+* ``pipeline`` -- ``emw-aretomo3``, which performs tilt-series alignment and reconstruction in a single job.
+* ``modular`` -- the same steps as separate jobs: ``emw-warp-mctf`` (motion correction and CTF), ``emw-aretomo3-align`` (tilt-series alignment), and ``emw-aretomo3-reconstruct`` (reconstruction).
+* ``full`` -- both: the ``pipeline`` job and the ``modular`` jobs.
 
 .. code-block:: bash
 
-   # Run with a temporary project folder
-   ./emh-tomo --test apof_aretomo3
+   # Run the default (pipeline) workflow with a temporary project folder
+   ./emh --test apof_aretomo3
+
+   # Run the modular workflow, keeping outputs
+   ./emh --test apof_aretomo3 --workflow modular --project /tmp/apof_aretomo3_modular
 
    # Run a single tilt series, keeping outputs, with verbose unittest output
-   ./emh-tomo --test apof_aretomo3 --ts TS_11 --project /tmp/apof_aretomo3_run -v
+   ./emh --test apof_aretomo3 --ts TS_11 --project /tmp/apof_aretomo3_run -v
 
 
 spa_betagal
 ............
 
-Runs the single-particle (SPA) on-the-fly pipeline (``TestSpaBetagal``, from the ``spa-otf`` workflow) on the
+Runs the single-particle (SPA) on-the-fly pipeline (``TestSpaBetagal``, from the internal ``spa-otf`` workflow) on the
 beta-galactosidase movies of the RELION 3.0 tutorial. Unlike the ApoF tests, this dataset is not downloaded with
-``./emh-tomo --test data``: it is read from ``$EMHUB_TESTDATA/relion30_tutorial`` (with the movies and ``gain.mrc``
+``./emh --test data``: it is read from ``$EMHUB_TESTDATA/relion30_tutorial`` (with the movies and ``gain.mrc``
 in its ``Movies`` folder), or from the folder given with ``--data``. It needs the ``MOTIONCOR3``, ``CTFFIND``,
 ``CRYOLO`` and ``RELION`` launchers (see :doc:`supported_programs`).
 
@@ -152,7 +171,7 @@ It accepts ``--project``, ``--gpus``, ``--dry`` and ``-v`` as described in `Comm
 .. code-block:: bash
 
    # Preprocess only 4 movies, keeping outputs
-   ./emh-tomo --test spa_betagal --movies '*_0002[1-4]_*.tiff' --project /tmp/spa_betagal_run
+   ./emh --test spa_betagal --movies '*_0002[1-4]_*.tiff' --project /tmp/spa_betagal_run
 
    # Preprocessing followed by 2D classification
-   ./emh-tomo --test spa_betagal --mode 2d --project /tmp/spa_betagal_2d
+   ./emh --test spa_betagal --mode 2d --project /tmp/spa_betagal_2d

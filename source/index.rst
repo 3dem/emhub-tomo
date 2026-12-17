@@ -49,10 +49,10 @@ whichever one is active. See :doc:`python_environment` for how to install conda,
 The install script clones the `emtools`, `emhub`, and `emwrap` repositories (``devel`` branch) into a `source` folder and installs them
 in editable mode. All their dependencies are installed **only from pre-built wheels**: pip never compiles a package from source, and if
 the newest release of a dependency has no wheel for your platform, the newest older release that has one is used instead. The installer
-then generates a `bashrc` file to (re)activate the detected conda/venv environment, an executable `emh-tomo` script in the installation
-folder, and a `source/requirements-lock.txt` file with the exact versions that were installed. As its last step, the installer also runs
-`./emh-tomo --update` to set up the configuration files -- see `2. Configuration`_ below to adapt the program launchers and cluster
-queues to your site.
+then generates a `bashrc` file to (re)activate the detected conda/venv environment, an executable `emh` script in the installation
+folder (the entry point for everything else: configuration, tests, and running the server), and a `source/requirements-lock.txt` file
+with the exact versions that were installed. As its last step, the installer also runs `./emh --update` to set up the configuration
+files -- see `2. Configuration`_ below to adapt the program launchers and cluster queues to your site.
 
 If the environment will be used on machines older than the one where you install it (e.g. a cluster with RHEL8 and RHEL9 nodes),
 see :ref:`older-platforms` before creating the environment. The other installer options (``PIN_MODE``, ``LOCK_FILE``, ``BRANCH``) are
@@ -62,42 +62,79 @@ Once configured, run the server with:
 
 .. code-block:: bash
 
-   ./emh-tomo --run
+   ./emh --run
 
-`./emh-tomo --run` starts the emhub instance stored at `~/.emhub/instances/tomo` (creating it the first time from a minimal instance, together 
-with the processing "extra" files shipped with emhub). The server is started on a free port chosen automatically and printed in green, together 
+`./emh --run` starts the emhub instance stored at `~/.emhub/instances/tomo` (creating it the first time from a minimal instance, together 
+with the processing "extra" files shipped with emhub). The server is started on a free port chosen automatically (or on a given one,
+with `./emh --run PORT`) and printed in green, together 
 with a ready-to-use `ssh -L` tunnel command for connecting from a client machine when **EMhub-Tomo** runs on a remote or HPC host. The admin 
 user is logged in automatically, so no login step is required for this use case.
 
 
+.. _site-configuration:
+
 2. Configuration
 ................
 
-`./emh-tomo --update` creates a `emwrap.bashrc` file in the installation folder if it does not exist yet 
-(this happens automatically once at the end of the installation). 
-This is the main configuration file that has references to other files and settings. 
-From there, the `bashrc` file is sourced to load the required Python/Conda
-environment. The environment variable `EMWRAP_CONFIG` is defined in the `emwrap.bashrc` file, as a JSON literal. You should
-modify its content to adapt to your computing needs regarding programs, queues, and other settings.
+`./emh --update` sets up the configuration in the installation folder (this happens automatically once at the end of the
+installation). Files that already exist are never overwritten:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 75
+   :width: 100%
+
+   * - File / folder
+     - Description
+   * - ``emwrap.bashrc``
+     - Sourced every time ``emh`` runs. It sources the `bashrc` file to load the Python/Conda environment and
+       exports ``EMWRAP_CONFIG`` with the path of the site configuration file.
+   * - ``emwrap_config.json``
+     - The **site configuration**: program launchers, cluster queues and other settings. This is the file to
+       adapt to your computing environment.
+   * - ``scripts/``
+     - Launcher scripts and queue templates used by the site configuration, copied from the templates shipped
+       with **emwrap**.
+   * - ``forms/``, ``workflows/``
+     - Site forms and workflows: a file here adds a new one or overrides the built-in one with the same name.
+
+The configuration has two layers. The **built-in** layer is shipped with the code (``emwrap/config``) and defines the job types,
+their forms and the workflows. The **site** layer is your ``emwrap_config.json``, which defines the *programs* and *queues*
+and can also add or override jobs. In the site file, ``${CONFIG_DIR}`` is the folder of the file itself and ``${SITE_SCRIPTS}``
+its ``scripts`` folder. The site file is reloaded when it changes, so there is no need to restart the server.
 
 .. code-block:: bash
 
-   # Update the configuration files and pull the latest changes for the
-   # emtools/emhub/emwrap source checkouts
-   ./emh-tomo --update
+   # Pull the latest changes for the emtools/emhub/emwrap source checkouts
+   # and add any missing configuration file, script or program launcher
+   ./emh --update
 
-   # Inspect or validate the current configuration
-   ./emh-tomo --config list
-   ./emh-tomo --config check
+   # Print the current configuration (built-in + site), or only one layer
+   ./emh --config list
+   ./emh --config list:builtin
+   ./emh --config list:site
+
+   # Validate the current configuration (launchers, queues, forms)
+   ./emh --config check
+
+   # Print the form of a job type
+   ./emh --config form:emw-import-ts
 
 See :doc:`supported_programs` and :doc:`queues` for how to configure program launchers and cluster queues in detail.
+
+.. note::
+
+   In older installations, ``EMWRAP_CONFIG`` contains the whole configuration as a JSON literal inside ``emwrap.bashrc``
+   and the entry script is called ``emh-tomo``. Both still work, but are deprecated: ``./emh-tomo --update`` adds an
+   ``emh`` link, and ``./emh --config export:emwrap_config.json`` writes the JSON literal to a site file, to then set
+   ``export EMWRAP_CONFIG=$ROOT/emwrap_config.json`` in ``emwrap.bashrc``.
 
 2.1 Program Launchers
 ~~~~~~~~~~~~~~~~~~~~~
 
 In **emwrap**, external programs can be defined by specifying "program launchers": bash scripts that wrap a program call and set up whatever environment it needs (loading cluster modules, sourcing other bash files, setting environment variables, etc.), so that **emwrap** itself does not need to know about local installation details.
 
-Launchers are configured in the *programs* section of the *EMWRAP_CONFIG* variable, and after installation a *scripts* folder is created with example launcher scripts that you will likely need to adapt to your environment. Jobs implemented in **emwrap** use ``$ROOT/emh-tomo --launch`` as the ``EMWRAP`` launcher (no separate shell script).
+Launchers are configured in the *programs* section of ``emwrap_config.json``, and after installation a *scripts* folder is created with example launcher scripts that you will likely need to adapt to your environment. Jobs implemented in **emwrap** use ``${CONFIG_DIR}/emh --launch`` as the ``EMWRAP`` launcher (no separate shell script).
 
 See :doc:`supported_programs` for the *programs* configuration example and detailed launcher examples (Warp, Relion, and others).
 The list of supported programs, the versions tested with **EMhub-Tomo**, and links to their installation
@@ -107,7 +144,7 @@ instructions are in the :ref:`supported-programs` table.
 2.2 Cluster Queues
 ~~~~~~~~~~~~~~~~~~
 
-After the program launchers, the next section of *EMWRAP_CONFIG* is the definition of cluster queues. You can define as many queues as you need, and each queue can have a different job script template, submit command, and parameters (for example, letting the user pick a GPU type).
+The *queues* section of ``emwrap_config.json`` defines the cluster queues. You can define as many queues as you need, and each queue can have a different job script template, submit command, and parameters (for example, letting the user pick a GPU type).
 
 See :doc:`queues` for the *queues* configuration example and details on writing job script templates (including SLURM and LSF examples).
 
@@ -117,24 +154,23 @@ See :doc:`queues` for the *queues* configuration example and details on writing 
 
 Running automated tests is a good way to ensure that the installation is working correctly. 
 
-You can use the same ``./emh-tomo`` entry point to discover and launch some tests. 
+You can use the same ``./emh`` entry point to discover and launch some tests. 
 
 .. code-block:: bash
 
    # List the available tests
-   ./emh-tomo --test list
+   ./emh --test list
 
-   # Create a project to run the tests
-   mkdir TestProject && cd TestProject
-   emw -c .
+   # Download the dataset used by the tests
+   ./emh --test data --download WarpApofTutorial
 
-   # Run the Warp test with 2 GPUs
-   ./emh-tomo --test apof_warp -p . -g 2 -w medium
+   # Run the Warp test with 2 GPUs, keeping the results in the TestProject folder
+   ./emh --test apof_warp -p TestProject -g 2 -w medium
 
-   # Or run AreTomo3 test with 1 GPU
-   ./emh-tomo --test apof_aretomo3 -p . -g 1
+   # Or run the AreTomo3 test with 1 GPU
+   ./emh --test apof_aretomo3 -p TestProject_aretomo3 -g 1
 
-These test require to have a test data set available. See more information about how to run tests here: :doc:`running_tests`.
+The project folder is created by the test when it does not exist. See :doc:`running_tests` for all the tests and their options, and :doc:`test_data` for the datasets.
 
 
 Other Features
@@ -149,7 +185,7 @@ native Relion job would -- so pipelines built from **EMhub-Tomo** jobs stay visi
 
 .. _External job type: https://relion.readthedocs.io/en/release-5.0/Reference/Using-RELION.html#the-external-job-type
 
-On top of that convention, each job type ships its own ``form.json`` file (see ``emwrap/config/forms``) describing the 
+On top of that convention, each job type ships its own form, a JSON file (see ``emwrap/config/forms``) describing the 
 parameters shown to the user and how they are organized in the Form UI. See :doc:`job_forms` for the full reference.
 
 See :ref:`supported-jobs` for the job types currently implemented for CryoET processing, grouped software package 
@@ -164,8 +200,11 @@ in sequence, together with the parameters passed to each. The idea is that proce
 can be exported as workflows and reused in other projects.
 
 
-Tutorials
----------
+Tutorials and Guides
+--------------------
+
+The :doc:`tutorials` page lists the tutorials, which walk through complete processing pipelines on test
+datasets, and the :doc:`guides` page lists shorter guides focused on specific tasks.
 
 Warp ApoF Tutorial
 ..................
@@ -204,9 +243,10 @@ final map with its FSC curves after the M refinements.
 
 .. toctree::
    :maxdepth: 2
-   :caption: Tutorials
+   :caption: Extra
    :hidden:
 
-   warp_apof_tutorial
+   tutorials
+   guides
 
 

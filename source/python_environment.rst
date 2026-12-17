@@ -38,7 +38,7 @@ A few caveats with this path:
 
 * Unlike conda, `venv` does not install a Python interpreter for you -- the exact `python3.14` (or whichever Python >= 3.10 you point it at) must already be installed on the system beforehand.
 * You are responsible for installing that Python version yourself first (through your OS package manager, `pyenv`, building from source, etc.); `python3.14 -m venv ...` will fail if it is not already present.
-* Make sure the venv is activated before running the installer, and remember it needs to be (re)activated the same way in any new shell where you run `emh-tomo` directly instead of through the generated `bashrc`.
+* Make sure the venv is activated before running the installer, and remember it needs to be (re)activated the same way in any new shell where you run `emh` directly instead of through the generated `bashrc`.
 
 .. _older-platforms:
 
@@ -139,7 +139,7 @@ The server only needs to run on the machine of the EMhub server; it is configure
 Re-activating the Environment
 --------------------------------
 
-While running the installation, the install script tries to determine the conda path and the currently activated environment (conda or venv). Based on that, it creates a `bashrc` file in the installation folder that reactivates the same environment and exports `EMSTACK_HOME`; this file is what gets sourced from `emwrap.bashrc` every time `emh-tomo` runs.
+While running the installation, the install script tries to determine the conda path and the currently activated environment (conda or venv). Based on that, it creates a `bashrc` file in the installation folder that reactivates the same environment and exports `EMSTACK_HOME`; this file is what gets sourced from `emwrap.bashrc` every time `emh` runs.
 
 If you are not using conda, or the generated `bashrc` file is not correct for your setup, edit it directly so that it properly loads the Python environment for launching **emhub/emwrap**:
 

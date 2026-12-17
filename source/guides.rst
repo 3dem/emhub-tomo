@@ -1,0 +1,19 @@
+Guides
+======
+
+Guides are shorter than the :doc:`tutorials`: each one focuses on a specific task that can be
+done as part of a larger processing project.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+   :width: 100%
+
+   * - Guide
+     - Description
+   * - :doc:`guide_tomogram_mask`
+     - Draw masks manually on a few tomograms, train a model with them, and use it to infer the
+       masks for the rest of the tomograms.
+   * - :doc:`guide_particles_comparison`
+     - Merge two sets of coordinates/particles, analyze their intersection and differences per
+       tomogram, and remove particles close to the edges of the tomograms.

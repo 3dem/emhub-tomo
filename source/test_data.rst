@@ -2,27 +2,28 @@ Test Data
 ==========
 
 **emwrap** ships small, real tilt-series datasets used by its automated tests and by the
-tutorials in this documentation. Datasets are no longer configured through
-``EMWRAP_CONFIG``: each named dataset is expected under ``$ROOT/testdata/<NAME>/`` (``ROOT``
-is the installation folder, i.e. the directory containing ``emwrap.bashrc``), and **emwrap**
-can download the known datasets there for you.
+tutorials in this documentation. Each named dataset is expected under
+``$ROOT/testdata/<NAME>/`` (``ROOT`` is the installation folder, i.e. the directory containing
+``emwrap.bashrc``), and **emwrap** can download the known datasets there for you. Datasets are
+no longer configured in the site configuration: a ``testdata`` entry left there from an older
+installation is not used.
 
 Downloading a Dataset
 -----------------------
 
-Datasets are downloaded with the ``data`` action of the same ``./emh-tomo --test`` entry point
+Datasets are downloaded with the ``data`` action of the same ``./emh --test`` entry point
 used to run the tests (see :doc:`running_tests`):
 
 .. code-block:: bash
 
    # List available datasets
-   ./emh-tomo --test data --list
+   ./emh --test data --list
 
    # Download to $ROOT/testdata/<NAME>/
-   ./emh-tomo --test data --download <NAME>
+   ./emh --test data --download <NAME>
 
    # Or download to a custom location (PATH/<NAME>)
-   ./emh-tomo --test data --download <NAME> /path/to/testdata
+   ./emh --test data --download <NAME> /path/to/testdata
 
 If a dataset's folder does not exist on disk when a test or job that needs it runs, it fails
 immediately with a message explaining how to download it.
@@ -30,7 +31,7 @@ immediately with a message explaining how to download it.
 Available Datasets
 ---------------------
 
-``--list`` currently reports two known datasets:
+``--list`` currently reports three known datasets:
 
 .. list-table::
    :header-rows: 1
@@ -50,6 +51,11 @@ Available Datasets
      - `EMPIAR-10164 <https://www.ebi.ac.uk/empiar/EMPIAR-10164/>`_
      - TS_01, TS_03, TS_43, TS_45, TS_54
      - *(not yet used by any test or tutorial)*
+   * - ``ApofEmpiar11273``
+     - `EMPIAR-11273 <https://www.ebi.ac.uk/empiar/EMPIAR-11273/>`_,
+       `EMD-16032 <https://www.ebi.ac.uk/emdb/EMD-16032>`_
+     - All (100 tilt series, EER frames)
+     - *(not yet used by any test or tutorial)*
 
 WarpApofTutorial
 ~~~~~~~~~~~~~~~~~~
@@ -62,7 +68,7 @@ This is the dataset used by the ``apof_warp`` and ``apof_aretomo3`` automated te
 
 .. code-block:: bash
 
-   ./emh-tomo --test data --download WarpApofTutorial
+   ./emh --test data --download WarpApofTutorial
 
 Once downloaded, ``$ROOT/testdata/WarpApofTutorial/`` should look like this:
 
@@ -104,4 +110,19 @@ documentation.
 
 .. code-block:: bash
 
-   ./emh-tomo --test data --download RelionTomoTutorial
+   ./emh --test data --download RelionTomoTutorial
+
+ApofEmpiar11273
+~~~~~~~~~~~~~~~~~
+
+The full mouse apoferritin dataset of `EMPIAR-11273 <https://www.ebi.ac.uk/empiar/EMPIAR-11273/>`_
+(Krios G4, Selectris X and Falcon 4i): 100 tilt series of 33 tilts each, with EER frames, their
+gain reference and mdoc files, plus the subtomogram average obtained from this dataset
+(`EMD-16032 <https://www.ebi.ac.uk/emdb/EMD-16032>`_) as reference map. Unlike the two datasets
+above, it is downloaded complete (about 150 GB), so it is not meant for a quick check of an
+installation. Not yet used by any automated test or
+tutorial in this documentation.
+
+.. code-block:: bash
+
+   ./emh --test data --download ApofEmpiar11273
