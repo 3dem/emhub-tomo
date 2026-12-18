@@ -225,8 +225,8 @@ Guides
 ......
 
 * :doc:`guide_tomogram_mask` -- draw masks on a few tomograms, train a model with them, and infer the masks of the rest.
-* :doc:`guide_particles_comparison` -- compare and merge two sets of coordinates/particles, and remove the particles
-  close to the edges of the tomograms.
+* :doc:`guide_particles_comparison` -- remove duplicate coordinates/particles, compare and merge two sets, and
+  remove the particles close to the edges of the tomograms.
 
 
 .. toctree::

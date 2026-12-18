@@ -24,5 +24,4 @@ done as part of a larger processing project.
    * - :doc:`guide_tomogram_mask`
      - Draw tomogram masks, train a model and infer the rest.
    * - :doc:`guide_particles_comparison`
-     - Merge two sets of coordinates/particles, analyze their intersection and differences per
-       tomogram, and remove particles close to the edges of the tomograms.
+     - Remove duplicates, or compare and merge two coordinate sets.
