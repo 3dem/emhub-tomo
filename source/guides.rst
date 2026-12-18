@@ -15,6 +15,8 @@ done as part of a larger processing project.
      - Tour of the projects page, project page, job forms and viewers.
    * - :doc:`dashboard_view`
      - Review tilt-series quality, exclude bad tilts and create a subset.
+   * - :doc:`tomogram_viewer`
+     - Slices, 3D planes, filters, ruler and coordinate display.
    * - :doc:`guide_tomogram_mask`
      - Draw masks manually on a few tomograms, train a model with them, and use it to infer the
        masks for the rest of the tomograms.
