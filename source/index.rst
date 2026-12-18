@@ -224,9 +224,14 @@ final map with its FSC curves after the M refinements.
 Guides
 ......
 
+* :doc:`gui_overview` -- tour of the projects page, the project page, job forms and viewers.
+* :doc:`dashboard_view` -- review tilt-series quality, exclude bad tilts and create a subset.
+* :doc:`tomogram_viewer` -- slices, 3D planes, filters, ruler and coordinate display.
+* :doc:`map_viewer` -- iso-surface and slices, threshold, masks and local resolution.
+* :doc:`guide_3d_masks` -- view, check and create 3D masks (Relion and geometry wizards).
 * :doc:`guide_tomogram_mask` -- draw masks on a few tomograms, train a model with them, and infer the masks of the rest.
-* :doc:`guide_particles_comparison` -- compare and merge two sets of coordinates/particles, and remove the particles
-  close to the edges of the tomograms.
+* :doc:`guide_particles_comparison` -- remove duplicate coordinates/particles, compare and merge two sets, and
+  remove the particles close to the edges of the tomograms.
 
 
 .. toctree::

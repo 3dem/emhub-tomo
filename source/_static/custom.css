@@ -30,3 +30,112 @@
     font-size: var(--font-size--small--2);
     color: var(--color-foreground-muted);
 }
+
+/* Image lightbox (see lightbox.js): clicking a figure opens it in an
+   overlay at the largest size that fits the window. */
+a.image-reference img {
+    cursor: zoom-in;
+}
+
+html.lb-open {
+    overflow: hidden;
+}
+
+.lb-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 4rem 1.5rem;
+    background: rgba(15, 18, 25, 0.92);
+    cursor: zoom-out;
+}
+
+.lb-overlay[hidden] {
+    display: none;
+}
+
+.lb-figure {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 100%;
+    max-height: 100%;
+    margin: 0;
+}
+
+.lb-img {
+    max-width: 100%;
+    max-height: calc(100vh - 8rem);
+    object-fit: contain;
+    border-radius: 4px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    background: #fff;
+}
+
+.lb-caption {
+    margin-top: 0.75rem;
+    text-align: center;
+    color: #e5e7eb;
+    font-size: var(--font-size--small);
+}
+
+.lb-meta {
+    display: block;
+    margin-top: 0.25rem;
+    color: #9ca3af;
+    font-size: var(--font-size--small--2);
+}
+
+.lb-full {
+    color: #93c5fd;
+    cursor: pointer;
+}
+
+.lb-btn {
+    position: absolute;
+    border: 0;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    cursor: pointer;
+    line-height: 1;
+    border-radius: 999px;
+    transition: background 0.15s;
+}
+
+.lb-btn:hover,
+.lb-btn:focus-visible {
+    background: rgba(255, 255, 255, 0.25);
+    outline: none;
+}
+
+.lb-btn[hidden] {
+    display: none;
+}
+
+.lb-close {
+    top: 0.75rem;
+    right: 0.75rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 1.75rem;
+}
+
+.lb-prev,
+.lb-next {
+    top: 50%;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-top: -1.375rem;
+    font-size: 2rem;
+}
+
+.lb-prev {
+    left: 0.75rem;
+}
+
+.lb-next {
+    right: 0.75rem;
+}

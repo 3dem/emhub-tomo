@@ -15,8 +15,3 @@ data to the final results. See :doc:`test_data` for how to download the datasets
      - Complete subtomogram averaging pipeline on the ``WarpApofTutorial`` dataset (5 apoferritin
        tilt series from EMPIAR-10491), mixing **Warp**, **PyTOM**, and **Relion**: preprocessing,
        template matching, Relion refinement, and M refinements.
-
-.. toctree::
-   :hidden:
-
-   warp_apof_tutorial
