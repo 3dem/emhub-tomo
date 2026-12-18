@@ -11,6 +11,8 @@ done as part of a larger processing project.
 
    * - Guide
      - Description
+   * - :doc:`gui_overview`
+     - Tour of the projects page, project page, job forms and viewers.
    * - :doc:`guide_tomogram_mask`
      - Draw masks manually on a few tomograms, train a model with them, and use it to infer the
        masks for the rest of the tomograms.
