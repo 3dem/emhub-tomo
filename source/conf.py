@@ -26,6 +26,8 @@ extensions = []
 html_theme = 'furo'
 html_static_path = ['_static']
 html_css_files = ['custom.css']
+# Opens figures in an overlay instead of the browser tab (see _static/lightbox.js).
+html_js_files = ['lightbox.js']
 
 # Files copied verbatim to the ROOT of the built site (unlike
 # html_static_path, which nests copied files under '_static/'). Used to
