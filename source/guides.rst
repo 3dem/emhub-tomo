@@ -22,8 +22,7 @@ done as part of a larger processing project.
    * - :doc:`guide_3d_masks`
      - View, check and create 3D masks (Relion and geometry wizards).
    * - :doc:`guide_tomogram_mask`
-     - Draw masks manually on a few tomograms, train a model with them, and use it to infer the
-       masks for the rest of the tomograms.
+     - Draw tomogram masks, train a model and infer the rest.
    * - :doc:`guide_particles_comparison`
      - Merge two sets of coordinates/particles, analyze their intersection and differences per
        tomogram, and remove particles close to the edges of the tomograms.
