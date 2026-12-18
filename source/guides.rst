@@ -19,6 +19,8 @@ done as part of a larger processing project.
      - Slices, 3D planes, filters, ruler and coordinate display.
    * - :doc:`map_viewer`
      - Iso-surface and slices, threshold, masks and local resolution.
+   * - :doc:`guide_3d_masks`
+     - View, check and create 3D masks (Relion and geometry wizards).
    * - :doc:`guide_tomogram_mask`
      - Draw masks manually on a few tomograms, train a model with them, and use it to infer the
        masks for the rest of the tomograms.
