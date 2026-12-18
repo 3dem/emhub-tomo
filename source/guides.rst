@@ -17,6 +17,8 @@ done as part of a larger processing project.
      - Review tilt-series quality, exclude bad tilts and create a subset.
    * - :doc:`tomogram_viewer`
      - Slices, 3D planes, filters, ruler and coordinate display.
+   * - :doc:`map_viewer`
+     - Iso-surface and slices, threshold, masks and local resolution.
    * - :doc:`guide_tomogram_mask`
      - Draw masks manually on a few tomograms, train a model with them, and use it to infer the
        masks for the rest of the tomograms.
