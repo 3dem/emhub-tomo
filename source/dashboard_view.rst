@@ -51,6 +51,11 @@ The top right of *Session trends* says which jobs are shown:
   ``WarpCtfRec/job066``) shown with each tilt series. Only jobs derived from the analyzed tilt
   series are listed. By default the newest job is used, marked *(newest)*; you can pick a
   specific one or *None*. Picking another alignment shows its newest reconstruction.
+  When the analyzed tilt series are aligned ones, the job that wrote them is the alignment:
+  an alignment job (e.g. ``WarpTsAlign/job028/aligned_tilt_series.star``), or a job that does
+  every stage, *Warp OTF* or the *AreTomo3* pipeline, whose own tomograms are then listed
+  with the other reconstructions of its aligned tilt series. Tilts cannot be left out of
+  aligned tilt series, so analyze the motion corrected ones to create subsets.
 * **updated HH:MM:SS**: when the view was last refreshed.
 
 The choices are kept in the page address, so a reload keeps them.
