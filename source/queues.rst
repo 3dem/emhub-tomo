@@ -4,9 +4,9 @@ Cluster Queues
 Cluster queues are defined in the *queues* section of the site configuration file (``emwrap_config.json`` in the
 installation folder, see :ref:`the configuration overview <site-configuration>`). You can define as many queues as you need, and each queue can have a
 different job script template, submit command, and parameters.
-The following example (the one shipped as a starting point) defines four queues: ``None`` runs the jobs directly on the
-machine of the project, two queues use LSF and the last one uses SLURM. In the ``cryo`` queue it is possible to select
-the GPU type for the job.
+The following example (the one shipped as a starting point) defines three queues: ``None`` runs the jobs directly
+on the machine of the project, ``lsf`` submits them to an LSF cluster and ``slurm`` to a SLURM one. Both cluster queues
+let the user choose the scheduler queue (or partition), the memory per CPU and the run time limit in the job form.
 
 .. code-block:: json
 
@@ -15,33 +15,70 @@ the GPU type for the job.
             "name": "None"
         },
         {
-            "name": "cryo",
+            "name": "lsf",
+            "label": "LSF cluster",
             "template": "${SCRIPTS}/lsf_template.txt",
             "submit": "${SCRIPTS}/lsf_submit.sh {job_script}",
             "cancel": "bkill {job_id}",
+            "inspect": "bjobs -l {job_id}",
+            "gpu_line": "#BSUB -gpu \"num={gpus}:mode=shared\"",
+            "cores_per_gpu": 8,
             "params": [
                 {
-                    "name": "gpu_type",
-                    "label": "GPU type",
-                    "help": "Select the GPU type if you need a specific one for this job.",
-                    "default": "any",
-                    "paramClass": "EnumParam",
-                    "choices": ["any", "V100", "A100"]
+                    "name": "lsf_queue",
+                    "label": "Queue",
+                    "help": "LSF queue the job is submitted to (bsub -q).",
+                    "default": "normal",
+                    "paramClass": "StringParam"
+                },
+                {
+                    "name": "mem_per_cpu",
+                    "label": "Memory per CPU (MB)",
+                    "help": "Memory reserved for each CPU (rusage[mem]), in the units of LSF_UNIT_FOR_LIMITS (usually MB).",
+                    "default": 4000,
+                    "paramClass": "IntParam"
+                },
+                {
+                    "name": "walltime",
+                    "label": "Run time limit",
+                    "help": "Maximum run time as hours:minutes (bsub -W).",
+                    "default": "24:00",
+                    "paramClass": "StringParam"
                 }
             ]
         },
         {
-            "name": "cryo_core",
-            "template": "${SCRIPTS}/lsf_template.txt",
-            "submit": "${SCRIPTS}/lsf_submit.sh {job_script}",
-            "cancel": "bkill {job_id}"
-        },
-        {
-            "name": "rtx5000",
-            "template": "${SCRIPTS}/slurm_rtx5000_template.txt",
+            "name": "slurm",
+            "label": "SLURM cluster",
+            "template": "${SCRIPTS}/slurm_template.txt",
             "submit": "${SCRIPTS}/slurm_submit.sh {job_script}",
             "cancel": "scancel {job_id}",
-            "gpu_line": "#SBATCH --gres=gpu:{gpus}"
+            "inspect": "scontrol show job {job_id}",
+            "gpu_line": "#SBATCH --gres=gpu:{gpus}",
+            "cores_per_gpu": 8,
+            "params": [
+                {
+                    "name": "partition",
+                    "label": "Partition",
+                    "help": "SLURM partition the job is submitted to (sbatch --partition).",
+                    "default": "gpu",
+                    "paramClass": "StringParam"
+                },
+                {
+                    "name": "mem_per_cpu",
+                    "label": "Memory per CPU (MB)",
+                    "help": "Memory reserved for each CPU (sbatch --mem-per-cpu), in MB.",
+                    "default": 4000,
+                    "paramClass": "IntParam"
+                },
+                {
+                    "name": "walltime",
+                    "label": "Run time limit",
+                    "help": "Maximum run time as days-hours:minutes:seconds or hours:minutes:seconds (sbatch --time).",
+                    "default": "1-00:00:00",
+                    "paramClass": "StringParam"
+                }
+            ]
         }
     ]
 
@@ -60,9 +97,10 @@ Queue Settings
    * - Setting
      - Description
    * - ``name``
-     - Name of the queue (required). It is also the value of ``{queue_name}`` in the job script template, so it should
-       be the name of the queue or partition in the scheduler. The special name ``None`` runs the jobs on the machine
-       of the project, without a scheduler, and takes no other setting.
+     - Name of the queue (required), the one users pick in the job form. It is also the value of ``{queue_name}`` in
+       the job script template: a template can use it as the queue or partition of the scheduler, or (as the shipped
+       examples do) take that from a param. The special name ``None`` runs the jobs on the machine of the project,
+       without a scheduler, and takes no other setting.
    * - ``label``
      - Optional name to display instead of ``name``.
    * - ``template``
@@ -94,22 +132,21 @@ Queue Parameters
 ------------------
 
 A queue can define any number of params that are shown to the user in the job submission form, letting them pick
-job-specific options for that particular queue. In the example above, the ``cryo`` queue adds a ``gpu_type`` param
-(an ``EnumParam`` with choices ``any``, ``V100``, and ``A100``), so a user submitting to ``cryo`` can request a specific
-GPU type. The other queues do not define any, so no extra options are shown for them. Each param is defined as in the
-job forms, with its own ``paramClass`` (``EnumParam``, ``StringParam``, ``IntParam``, ``BooleanParam``, etc. -- see
-:doc:`job_forms` for the full list of supported types).
+job-specific options for that particular queue. In the example above, the ``lsf`` and ``slurm`` queues define the
+scheduler queue (``lsf_queue``) or partition (``partition``), the memory per CPU (``mem_per_cpu``) and the run time
+limit (``walltime``). Each param is defined as in the job forms, with its own ``paramClass`` (``EnumParam``,
+``StringParam``, ``IntParam``, ``BooleanParam``, etc. -- see :doc:`job_forms` for the full list of supported types).
+An ``EnumParam`` with ``choices`` shows a list, e.g. the partitions users can choose.
 
-The value of every param is available in the job script template under its name. For example, a queue with this param
-can use ``{mem_per_core}`` in its template:
+The value of every param is available in the job script template under its name, e.g. ``{mem_per_cpu}``:
 
 .. code-block:: json
 
     {
-        "name": "mem_per_core",
-        "label": "RAM per core (MB)",
-        "help": "Requested RAM (in MB) per core.",
-        "default": 7000,
+        "name": "mem_per_cpu",
+        "label": "Memory per CPU (MB)",
+        "help": "Memory reserved for each CPU, in MB.",
+        "default": 4000,
         "paramClass": "IntParam"
     }
 
@@ -134,53 +171,61 @@ Besides the params defined in the queue, these placeholders are available:
 * **job_out**: the path to the job output file (``run.out`` in the job folder).
 * **job_err**: the path to the job error file (``run.err`` in the job folder).
 
-The following is an example of a SLURM template:
+The shipped SLURM template (``scripts/slurm_template.txt``):
 
 .. code-block:: bash
 
     #!/bin/bash
-
-    #SBATCH --partition={queue_name}
+    #SBATCH --partition={partition}
     #SBATCH --nodes=1
-    #SBATCH --tasks=1
+    #SBATCH --ntasks=1
     #SBATCH --cpus-per-task={cpus}
+    #SBATCH --mem-per-cpu={mem_per_cpu}M
+    #SBATCH --time={walltime}
     {gpu_line}
-    #SBATCH --mem=200G
     #SBATCH --output={job_out}
     #SBATCH --error={job_err}
 
     cd {working_dir}
-    hostname -f
+
+    echo "Running on $(hostname -f), SLURM job $SLURM_JOB_ID"
+
     {command}
 
-And the following is an example of a LSF template:
+And the shipped LSF template (``scripts/lsf_template.txt``):
 
 .. code-block:: bash
 
     #!/bin/bash
-
-    #BSUB -P emwrap-tomo
-    {gpu_line}
-    #BSUB -R "rusage[mem=5000]"
-    #BSUB -q {queue_name}
+    #BSUB -q {lsf_queue}
     #BSUB -n {cpus}
-    #BSUB -R "span[ptile={cpus}]"
-    #BSUB -e {working_dir}/{jobId}/run.err -o {working_dir}/{jobId}/run.out
+    #BSUB -R "span[hosts=1] rusage[mem={mem_per_cpu}]"
+    #BSUB -W {walltime}
+    {gpu_line}
+    #BSUB -o {job_out}
+    #BSUB -e {job_err}
 
     cd {working_dir}
-    hostname -f
+
+    echo "Running on $(hostname -f), LSF job $LSB_JOBID"
+
     {command}
+
+Test a queue without submitting anything with ``./emh --config test-queue:NAME`` (or ``test-queue:NAME:GPUS``), or
+with *Dry run* in the queue form of *Configuration > EMwrap* in **EMhub**: it renders the job script and the submit
+command of a test job and checks the script with ``bash -n``.
 
 Requesting GPUs
 ~~~~~~~~~~~~~~~~~
 
 ``{gpu_line}`` is empty for jobs that do not request GPUs, so the same template serves CPU-only and GPU jobs. For jobs
 with GPUs, it is the ``gpu_line`` setting of the queue, a format string that can use ``{gpus}``, ``{gpu_type}`` and
-``{mig}``. For SLURM, for example:
+``{mig}``. The shipped examples use:
 
 .. code-block:: json
 
     "gpu_line": "#SBATCH --gres=gpu:{gpus}"
+    "gpu_line": "#BSUB -gpu \"num={gpus}:mode=shared\""
 
 A queue without a ``gpu_line`` setting gets the LSF default:
 
