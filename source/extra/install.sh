@@ -27,6 +27,11 @@
 #   BRANCH           Git branch to clone for all repos (default: devel);
 #                    the repos without it use devel.
 #
+#   EMTOOLS_BRANCH   Git branch for a single repo, overriding BRANCH. The
+#   EMHUB_BRANCH     branch must exist, otherwise the installation fails
+#   EMWRAP_BRANCH    before anything is installed, e.g.:
+#                        EMHUB_BRANCH=jm_dashboard ./install.sh
+#
 #   REDIS_SERVER     Install the Redis server ('redis-server' from conda-forge)
 #                    in the conda environment: 1 (default) or 0 to skip it.
 #                    There are no usable pip wheels of the server, so with a
@@ -225,20 +230,51 @@ restore_version_files() {
   PATCHED_REPOS=""
 }
 
-clone_repos() {
-  local REPO
-  run_cmd mkdir "$SOURCE"
-  local URL REPO_BRANCH
+repo_url() {
+  echo "https://github.com/3dem/${1}.git"
+}
+
+branch_exists() {
+  git ls-remote --exit-code --heads "$(repo_url "$1")" "$2" > /dev/null 2>&1
+}
+
+# Set REPO_BRANCHES (one "repo:branch" per repo) before anything is installed.
+# A per-repo variable (e.g. EMHUB_BRANCH) must name an existing branch. With
+# BRANCH, a feature branch may exist only in some repos: devel for the others.
+resolve_branches() {
+  step "Resolving branches"
+  REPO_BRANCHES=""
+  local REPO VAR REPO_BRANCH MISSING=""
   for REPO in $REPOS; do
-    URL="https://github.com/3dem/${REPO}.git"
-    REPO_BRANCH="$BRANCH"
-    # A feature branch may exist only in some repos: devel for the others
-    if [ "$BRANCH" != "devel" ] && ! git ls-remote --exit-code --heads "$URL" "$BRANCH" > /dev/null 2>&1; then
-      echo "    No '${BRANCH}' branch in ${REPO}, using devel"
-      REPO_BRANCH="devel"
+    VAR="$(echo "$REPO" | tr '[:lower:]' '[:upper:]')_BRANCH"
+    REPO_BRANCH="${!VAR}"
+    if [ -n "$REPO_BRANCH" ]; then
+      if ! branch_exists "$REPO" "$REPO_BRANCH"; then
+        echo -e "    ${RED}No '${REPO_BRANCH}' branch in ${REPO} (${VAR})${NORMAL}"
+        MISSING="$MISSING $REPO"
+        continue
+      fi
+    else
+      REPO_BRANCH="$BRANCH"
+      if [ "$BRANCH" != "devel" ] && ! branch_exists "$REPO" "$BRANCH"; then
+        echo "    No '${BRANCH}' branch in ${REPO}, using devel"
+        REPO_BRANCH="devel"
+      fi
     fi
+    echo -e "    ${REPO}: ${GREEN}${REPO_BRANCH}${NORMAL}"
+    REPO_BRANCHES="$REPO_BRANCHES ${REPO}:${REPO_BRANCH}"
+  done
+  [ -z "$MISSING" ]
+}
+
+clone_repos() {
+  run_cmd mkdir "$SOURCE"
+  local ENTRY REPO REPO_BRANCH
+  for ENTRY in $REPO_BRANCHES; do
+    REPO="${ENTRY%%:*}"
+    REPO_BRANCH="${ENTRY#*:}"
     step "Cloning ${REPO} (${REPO_BRANCH})"
-    run_cmd git clone --branch "$REPO_BRANCH" "$URL" "${SOURCE}/${REPO}"
+    run_cmd git clone --branch "$REPO_BRANCH" "$(repo_url "$REPO")" "${SOURCE}/${REPO}"
   done
 }
 
@@ -527,6 +563,7 @@ if [ -d "$SOURCE" ]; then
   exit 1
 fi
 
+resolve_branches
 clone_repos
 install_redis_server
 install_dependencies

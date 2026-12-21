@@ -101,7 +101,9 @@ The behavior of the install script can be adjusted with the following environmen
    * - ``LOCK_FILE``
      - Requirements file with exact versions, e.g. the ``requirements-lock.txt`` written by a previous installation, to reproduce it. Overrides ``PIN_MODE``.
    * - ``BRANCH``
-     - Git branch cloned for the three repositories (default: ``devel``).
+     - Git branch cloned for the three repositories (default: ``devel``). The repositories without that branch use ``devel``.
+   * - ``EMTOOLS_BRANCH``, ``EMHUB_BRANCH``, ``EMWRAP_BRANCH``
+     - Git branch for a single repository, overriding ``BRANCH``. The branch must exist, otherwise the installer stops before installing anything.
    * - ``REDIS_SERVER``
      - Install the Redis server (``redis-server`` from conda-forge) in the conda environment: ``1`` (default) or ``0`` to skip it. See `Redis`_.
 

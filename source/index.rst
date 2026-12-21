@@ -55,7 +55,7 @@ with the exact versions that were installed. As its last step, the installer als
 files -- see `2. Configuration`_ below to adapt the program launchers and cluster queues to your site.
 
 If the environment will be used on machines older than the one where you install it (e.g. a cluster with RHEL8 and RHEL9 nodes),
-see :ref:`older-platforms` before creating the environment. The other installer options (``PIN_MODE``, ``LOCK_FILE``, ``BRANCH``) are
+see :ref:`older-platforms` before creating the environment. The other installer options (``PIN_MODE``, ``LOCK_FILE``, ``BRANCH``, ``EMHUB_BRANCH``...) are
 described in :ref:`installer-options`.
 
 Once configured, run the server with:
