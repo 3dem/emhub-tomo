@@ -16,8 +16,8 @@ the GPU type for the job.
         },
         {
             "name": "cryo",
-            "template": "${SITE_SCRIPTS}/lsf_template.txt",
-            "submit": "${SITE_SCRIPTS}/lsf_submit.sh {job_script}",
+            "template": "${SCRIPTS}/lsf_template.txt",
+            "submit": "${SCRIPTS}/lsf_submit.sh {job_script}",
             "cancel": "bkill {job_id}",
             "params": [
                 {
@@ -32,20 +32,20 @@ the GPU type for the job.
         },
         {
             "name": "cryo_core",
-            "template": "${SITE_SCRIPTS}/lsf_template.txt",
-            "submit": "${SITE_SCRIPTS}/lsf_submit.sh {job_script}",
+            "template": "${SCRIPTS}/lsf_template.txt",
+            "submit": "${SCRIPTS}/lsf_submit.sh {job_script}",
             "cancel": "bkill {job_id}"
         },
         {
             "name": "rtx5000",
-            "template": "${SITE_SCRIPTS}/slurm_rtx5000_template.txt",
-            "submit": "${SITE_SCRIPTS}/slurm_submit.sh {job_script}",
+            "template": "${SCRIPTS}/slurm_rtx5000_template.txt",
+            "submit": "${SCRIPTS}/slurm_submit.sh {job_script}",
             "cancel": "scancel {job_id}",
             "gpu_line": "#SBATCH --gres=gpu:{gpus}"
         }
     ]
 
-``${SITE_SCRIPTS}`` is the ``scripts`` folder next to the site configuration file. After changing the queues, validate
+``${SCRIPTS}`` is the ``scripts`` folder next to the site configuration file. After changing the queues, validate
 them with ``./emh --config check``: it reports missing scripts, required settings, and template placeholders that no
 parameter provides.
 

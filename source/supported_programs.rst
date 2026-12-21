@@ -14,27 +14,27 @@ Launchers are defined in the *programs* section of the site configuration file, 
 
    "programs": {
         "EMWRAP": {"launcher": "${CONFIG_DIR}/emh --launch"},
-        "WARP": {"launcher": "${SITE_SCRIPTS}/warp_launcher.sh"},
-        "PYTOM": {"launcher": "${SITE_SCRIPTS}/pytom_launcher.sh"},
-        "PYTME": {"launcher": "${SITE_SCRIPTS}/pytme_launcher.sh"},
-        "RELION": {"launcher": "${SITE_SCRIPTS}/relion_launcher.sh"},
-        "MOTIONCOR3": {"launcher": "${SITE_SCRIPTS}/motioncor3.sh", "version": 3},
-        "ARETOMO2": {"launcher": "${SITE_SCRIPTS}/aretomo2.sh"},
-        "ARETOMO3": {"launcher": "${SITE_SCRIPTS}/aretomo3.sh"},
-        "IMOD": {"launcher": "${SITE_SCRIPTS}/imod_launcher.sh"},
-        "CTFFIND": {"launcher": "${SITE_SCRIPTS}/ctffind5.sh", "version": 5},
+        "WARP": {"launcher": "${SCRIPTS}/warp_launcher.sh"},
+        "PYTOM": {"launcher": "${SCRIPTS}/pytom_launcher.sh"},
+        "PYTME": {"launcher": "${SCRIPTS}/pytme_launcher.sh"},
+        "RELION": {"launcher": "${SCRIPTS}/relion_launcher.sh"},
+        "MOTIONCOR3": {"launcher": "${SCRIPTS}/motioncor3.sh", "version": 3},
+        "ARETOMO2": {"launcher": "${SCRIPTS}/aretomo2.sh"},
+        "ARETOMO3": {"launcher": "${SCRIPTS}/aretomo3.sh"},
+        "IMOD": {"launcher": "${SCRIPTS}/imod_launcher.sh"},
+        "CTFFIND": {"launcher": "${SCRIPTS}/ctffind5.sh", "version": 5},
         "CRYOLO": {
-            "launcher": "${SITE_SCRIPTS}/cryolo_launcher.sh",
+            "launcher": "${SCRIPTS}/cryolo_launcher.sh",
             "model": "/path/to/cryolo/gmodel_phosnet_202005_nn_N63_c17.h5",
             "janni_model": "/path/to/cryolo/gmodel_janni_20190703.h5"
         },
-        "DENOISET": {"launcher": "${SITE_SCRIPTS}/denoiset.sh"},
-        "MISSALIGNMENT": {"launcher": "${SITE_SCRIPTS}/missalignment.sh"},
-        "MASKSEG": {"launcher": "${SITE_SCRIPTS}/maskseg.sh"},
-        "RELION_WARP_CONVERT": {"launcher": "${SITE_SCRIPTS}/relion_warp_convert.sh"}
+        "DENOISET": {"launcher": "${SCRIPTS}/denoiset.sh"},
+        "MISSALIGNMENT": {"launcher": "${SCRIPTS}/missalignment.sh"},
+        "MASKSEG": {"launcher": "${SCRIPTS}/maskseg.sh"},
+        "RELION_WARP_CONVERT": {"launcher": "${SCRIPTS}/relion_warp_convert.sh"}
     }
 
-``${CONFIG_DIR}`` is the folder of the site configuration file (the installation folder) and ``${SITE_SCRIPTS}`` is its
+``${CONFIG_DIR}`` is the folder of the site configuration file (the installation folder) and ``${SCRIPTS}`` is its
 ``scripts`` folder. Environment variables can be used as well. Only the programs needed by the jobs you run have to work:
 ``./emh --config check`` reports the launchers that are missing.
 

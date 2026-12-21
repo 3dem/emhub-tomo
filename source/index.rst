@@ -100,7 +100,7 @@ installation). Files that already exist are never overwritten:
 
 The configuration has two layers. The **built-in** layer is shipped with the code (``emwrap/config``) and defines the job types,
 their forms and the workflows. The **site** layer is your ``emwrap_config.json``, which defines the *programs* and *queues*
-and can also add or override jobs. In the site file, ``${CONFIG_DIR}`` is the folder of the file itself and ``${SITE_SCRIPTS}``
+and can also add or override jobs. In the site file, ``${CONFIG_DIR}`` is the folder of the file itself and ``${SCRIPTS}``
 its ``scripts`` folder. The site file is reloaded when it changes, so there is no need to restart the server.
 
 .. code-block:: bash
